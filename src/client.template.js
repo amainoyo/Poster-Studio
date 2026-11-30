@@ -163,6 +163,19 @@ window.__ModuleLoader__.load({
       return SIZES['1080x1350'];
     }
 
+    /**
+     * Render a stored ISO timestamp (always UTC) in the viewer's system timezone.
+     * @param {unknown} value - ISO timestamp stored with a version.
+     * @returns {string} local "YYYY-MM-DD HH:mm", or the raw text when unparseable.
+     */
+    function formatLocalTime(value) {
+      const raw = typeof value === 'string' ? value : '';
+      const date = new Date(raw);
+      if (!raw || Number.isNaN(date.getTime())) return raw.slice(0, 16).replace('T', ' ');
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
     const COLOR_KEYS = ['c1', 'c2', 'c3', 'c4', 'c5'];
 
     const DEFAULT_COLORS = {
@@ -4364,7 +4377,7 @@ void main(){
                 },
               }, [
                 h('span', { key: 'name', style: { fontSize: 12, color: 'var(--dsw-alias-label-primary, #e8e8ee)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, entry.name),
-                h('span', { key: 'time', style: { fontSize: 10, color: 'var(--dsw-alias-label-secondary, #9a9aa6)' } }, String(entry.savedAt ?? '').slice(0, 16).replace('T', ' ')),
+                h('span', { key: 'time', style: { fontSize: 10, color: 'var(--dsw-alias-label-secondary, #9a9aa6)' } }, formatLocalTime(entry.savedAt)),
               ]),
               h('button', {
                 key: 'del',

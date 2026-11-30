@@ -1522,12 +1522,15 @@ void main(){
           if (!qr) continue;
           const quiet = 2;
           // layer.width is the whole badge box, so switching shape never moves a
-          // neighbouring layer. The circle style is a medallion: a disc of that
-          // diameter with the code inscribed in its inner square (side = d/1.5),
-          // so no module is clipped and the quiet zone stays wide enough to scan.
+          // neighbouring layer. The circle style is a scannable round emblem: a
+          // radial tick ring — the look of the round marketing codes — around a
+          // standard square code inscribed in the middle, so every scanner still
+          // finds the finder patterns and the rectangular module grid.
           const circular = layer.shape === 'circle';
           const badge = Math.max(24, (layer.width ?? 0.25) * width);
-          const cell = Math.max(1, (circular ? badge / 1.5 : badge) / (qr.count + quiet * 2));
+          const radius = badge / 2;
+          const ringInner = circular ? radius * 0.82 : radius;
+          const cell = Math.max(1, (circular ? ringInner * 1.33 : badge) / (qr.count + quiet * 2));
           const drawWidth = cell * (qr.count + quiet * 2);
           const centerX = layer.x * width;
           const centerY = layer.y * height;
@@ -1541,13 +1544,41 @@ void main(){
             ctx.fillStyle = background;
             if (circular) {
               ctx.beginPath();
-              ctx.arc(centerX, centerY, badge / 2, 0, Math.PI * 2);
+              ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
               ctx.fill();
             } else {
-              ctx.fillRect(centerX - badge / 2, centerY - badge / 2, badge, badge);
+              ctx.fillRect(centerX - radius, centerY - radius, badge, badge);
             }
           }
           ctx.fillStyle = normalizeColor(layer.color) || '#000000';
+          // Below ~96px the ring turns to mush, so small codes keep the clean
+          // square modules and only grow the disc.
+          if (circular && radius >= 48) {
+            // Tick lengths and gaps are read off the code's own modules, so the
+            // ring looks data-driven; the real payload stays in the square code.
+            const ticks = 128;
+            const cells = qr.count * qr.count;
+            const darkAt = (index) => {
+              const at = index % cells;
+              return qr.rows[(at / qr.count) | 0][at % qr.count];
+            };
+            ctx.strokeStyle = ctx.fillStyle;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = Math.max(1, badge * 0.009);
+            for (let k = 0; k < ticks; k += 1) {
+              const near = darkAt(Math.floor((k * cells) / ticks));
+              const far = darkAt(Math.floor(((k + 0.5) * cells) / ticks));
+              if (!near && !far) continue;
+              const length = near ? (far ? radius * 0.11 : radius * 0.075) : radius * 0.045;
+              const angle = (k / ticks) * Math.PI * 2 - Math.PI / 2;
+              const cos = Math.cos(angle);
+              const sin = Math.sin(angle);
+              ctx.beginPath();
+              ctx.moveTo(centerX + cos * (radius - length), centerY + sin * (radius - length));
+              ctx.lineTo(centerX + cos * radius * 0.985, centerY + sin * radius * 0.985);
+              ctx.stroke();
+            }
+          }
           for (let row = 0; row < qr.count; row += 1) {
             for (let col = 0; col < qr.count; col += 1) {
               if (!qr.rows[row][col]) continue;

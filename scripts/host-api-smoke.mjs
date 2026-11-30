@@ -101,6 +101,9 @@ const del = async (path) => {
   check('POST /spec background persists', ok, JSON.stringify(saved.body && saved.body.background));
   const ov = saved.body && saved.body.sizeOverrides && saved.body.sizeOverrides['1200x628'] && saved.body.sizeOverrides['1200x628'].title;
   check('POST /spec sizeOverrides round-trips', Boolean(ov && ov.x === 0.42 && ov.size === 88), JSON.stringify(saved.body && saved.body.sizeOverrides));
+  const qrSaved = await post('/poster-studio/spec', { ...saved.body, layers: [{ id: 'qr1', kind: 'qr', value: 'https://example.com', shape: 'circle' }] });
+  const qrLayer = qrSaved.body && Array.isArray(qrSaved.body.layers) ? qrSaved.body.layers.find((layer) => layer.id === 'qr1') : null;
+  check('POST /spec QR shape round-trips', Boolean(qrLayer && qrLayer.shape === 'circle'), JSON.stringify(qrLayer && qrLayer.shape));
 }
 
 // 2. version save / list / load / delete

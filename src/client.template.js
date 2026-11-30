@@ -402,6 +402,9 @@ void main(){
         addQr: 'Add QR',
         qrValue: 'Link or text',
         qrColor: 'QR color',
+        qrShape: 'Style',
+        shapeSquare: 'Square',
+        shapeCircle: 'Circle',
         color: 'Color',
         sizeLabel: 'Size',
         badgeLayer: 'Badge',
@@ -520,6 +523,9 @@ void main(){
         addQr: '添加二维码',
         qrValue: '链接或文本',
         qrColor: '二维码颜色',
+        qrShape: '样式',
+        shapeSquare: '方形',
+        shapeCircle: '圆形',
         color: '颜色',
         sizeLabel: '大小',
         badgeLayer: '角标',
@@ -710,6 +716,7 @@ void main(){
           if (typeof entry.width === 'number' && entry.width >= 0.02 && entry.width <= 1.5) layer.width = entry.width;
           if (typeof entry.opacity === 'number' && entry.opacity >= 0 && entry.opacity <= 1) layer.opacity = entry.opacity;
           if (typeof entry.value === 'string' && entry.value.length <= 2000) layer.value = entry.value;
+          if (entry.shape === 'square' || entry.shape === 'circle') layer.shape = entry.shape;
           const textColor = normalizeColor(entry.textColor);
           if (textColor !== undefined) layer.textColor = textColor;
           if (typeof entry.italic === 'boolean') layer.italic = entry.italic;
@@ -1514,17 +1521,31 @@ void main(){
           const qr = cachedQr(layer.value);
           if (!qr) continue;
           const quiet = 2;
-          const cell = Math.max(1, Math.max(24, (layer.width ?? 0.25) * width) / (qr.count + quiet * 2));
+          // layer.width is the whole badge box, so switching shape never moves a
+          // neighbouring layer. The circle style is a medallion: a disc of that
+          // diameter with the code inscribed in its inner square (side = d/1.5),
+          // so no module is clipped and the quiet zone stays wide enough to scan.
+          const circular = layer.shape === 'circle';
+          const badge = Math.max(24, (layer.width ?? 0.25) * width);
+          const cell = Math.max(1, (circular ? badge / 1.5 : badge) / (qr.count + quiet * 2));
           const drawWidth = cell * (qr.count + quiet * 2);
-          const qrLeft = layer.x * width - drawWidth / 2;
-          const qrTop = layer.y * height - drawWidth / 2;
+          const centerX = layer.x * width;
+          const centerY = layer.y * height;
+          const qrLeft = centerX - drawWidth / 2;
+          const qrTop = centerY - drawWidth / 2;
           ctx.save();
           applyLayerTransform(ctx, layer, width, height);
           ctx.globalAlpha = Math.min(1, Math.max(0, layer.opacity ?? 1));
           const background = layer.bg === 'none' ? '' : normalizeColor(layer.bg) || '#ffffff';
           if (background !== '') {
             ctx.fillStyle = background;
-            ctx.fillRect(qrLeft, qrTop, drawWidth, drawWidth);
+            if (circular) {
+              ctx.beginPath();
+              ctx.arc(centerX, centerY, badge / 2, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillRect(centerX - badge / 2, centerY - badge / 2, badge, badge);
+            }
           }
           ctx.fillStyle = normalizeColor(layer.color) || '#000000';
           for (let row = 0; row < qr.count; row += 1) {
@@ -1534,7 +1555,7 @@ void main(){
             }
           }
           ctx.restore();
-          layout.push({ id: layer.id, ...layoutRect({ x: qrLeft, y: qrTop, width: drawWidth, height: drawWidth }, layer) });
+          layout.push({ id: layer.id, ...layoutRect({ x: centerX - badge / 2, y: centerY - badge / 2, width: badge, height: badge }, layer) });
           continue;
         }
         if (!layer.text) continue;
@@ -3026,7 +3047,7 @@ void main(){
         store.applySpec({
           layers: [
             ...spec.layers,
-            { id: `qr-${n}`, kind: 'qr', value: 'https://', text: '', size: 28, weight: 400, align: 'center', x: 0.5, y: 0.5, width: 0.28, opacity: 1, color: '#000000', lineHeight: 1.4, letterSpacing: 0, maxWidth: 0.8 },
+            { id: `qr-${n}`, kind: 'qr', value: 'https://', text: '', size: 28, weight: 400, align: 'center', x: 0.5, y: 0.5, width: 0.28, opacity: 1, color: '#000000', lineHeight: 1.4, letterSpacing: 0, maxWidth: 0.8, shape: 'square' },
           ],
         });
         setCollapseOverrides((current) => new Map(current).set(`qr-${n}`, false));
@@ -3226,6 +3247,18 @@ void main(){
                 title: store.translate('qrColor'),
                 onChange: (event) => patchLayer(layer.id, { color: event.target.value }),
                 style: { width: 28, height: 24, padding: 0, border: '1px solid var(--dsw-alias-border-l1, #34343c)', borderRadius: 5, background: 'transparent', cursor: 'pointer', flex: '0 0 auto' },
+              }),
+            ]),
+            h('div', { key: 'shape', style: { display: 'flex', alignItems: 'center', gap: 8 } }, [
+              h('span', { key: 'label', style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #9a9aa6)', flex: '0 0 auto' } }, store.translate('qrShape')),
+              h(Segmented, {
+                key: 'seg',
+                value: layer.shape === 'circle' ? 'circle' : 'square',
+                options: [
+                  { value: 'square', label: store.translate('shapeSquare') },
+                  { value: 'circle', label: store.translate('shapeCircle') },
+                ],
+                onChange: (value) => patchLayer(layer.id, { shape: value }),
               }),
             ]),
             transformRow(layer),

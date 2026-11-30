@@ -30,7 +30,7 @@ DeepSeek Harness 桌面版插件：浮动海报设计面板（可拖动 / 缩放
 ### 功能一览
 
 - **画布**：5 个预设尺寸（1080×1350 / 1080×1920 / 1920×1080 / 1080×1080 / 1200×628）+ 自定义 WxH（200–4000）；「全部尺寸」网格模式带虚线适配预览；同一套文案可**按尺寸独立微调**位置与字号，各尺寸互不影响
-- **图层**：文字 / 图片 / 二维码 / 角标四类；锁定、拖拽对齐吸附（画布中线 / 三分线 / 其他图层边缘，容差 6px）；旋转（−180°~180°）、水平 / 垂直翻转
+- **图层**：文字 / 图片 / 二维码 / 角标四类；锁定、拖拽对齐吸附（画布中线 / 三分线 / 其他图层边缘，容差 6px）；旋转（−180°~180°）、水平 / 垂直翻转；二维码外形可切**方形 / 圆形**（圆形为圆章样式，码体收在圆盘内，不裁切、留足静区，照样能扫）
 - **文字**：字号 8–2000，字重 100–900 全连续（中文自动挂思源黑体可变字体），6 款在线中文字体（fonts.loli.net，离线回退系统字体），描边 / 阴影（平方根响应曲线，低档灵敏）；**渐变填充**（双色上下渐变）、**彩色辉光**、**竖排文字**
 - **背景**：着色器 5 色槽 + 调校参数；背景图上传（自动压缩 jpeg ≤2400px，cover 铺满 + 透明度）；内置配色方案库 6 套 + 自定义保存
 - **工作流**：💾 命名版本快照（🕘 面板：缩略图列表、一键回滚、删除——本体与索引同清），可 📌 **钉住**版本 / 条目豁免滚动淘汰、重启仍保留；AI 文案 / 批量变体；导入 / 导出 JSON 模板（图片全部内嵌，跨机可用）；记住上次所在标签页；双击画布文字直达该图层卡片
@@ -109,7 +109,7 @@ A poster-design plugin for [DeepSeek Harness](https://deepseek.com) desktop: a f
 ### Highlights
 
 - **Canvas**: 5 presets (1080×1350 / 1080×1920 / 1920×1080 / 1080×1080 / 1200×628) plus custom W×H (200–4000); an all-sizes grid preview with dashed fit guides; **per-size layout** — tweak a layer's position/size for one canvas size without affecting the others
-- **Layers**: text / image / QR code / badge; locking and drag-to-snap alignment (centre, thirds, other layers' edges); rotation (−180°~180°) and horizontal / vertical flip
+- **Layers**: text / image / QR code / badge; locking and drag-to-snap alignment (centre, thirds, other layers' edges); rotation (−180°~180°) and horizontal / vertical flip; QR outer shape switches between **square and circular medallion** (the code is inscribed in the disc, nothing gets clipped, so it still scans)
 - **Typography**: sizes 8–2000 px, continuous weight axis 100–900 (Chinese auto-binds the Source Han variable font), 6 online Chinese faces, outline & shadow with perceptual response curves, plus **gradient fill** (two-colour), **coloured glow**, and **vertical text**
 - **Backgrounds**: 5-slot shader palette with full tuning, backdrop image upload (auto-compressed, cover-fit, opacity), 6 built-in palettes + save your own
 - **Workflow**: named version snapshots with thumbnails and one-click rollback; 📌 **pin** a version to exempt it from rolling eviction (survives restarts); AI copywriting & batch variants; JSON template import/export (images embedded, portable); remembers the last active tab; double-click canvas text to focus its layer card

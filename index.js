@@ -234,9 +234,6 @@ function normalizeLayer(value, fallback) {
     value: typeof source.value === 'string' && source.value.length <= 2000
       ? source.value
       : (typeof fallback.value === 'string' ? fallback.value : ''),
-    shape: source.shape === 'circle' || source.shape === 'square'
-      ? source.shape
-      : (fallback.shape === 'circle' ? 'circle' : 'square'),
     src: typeof source.src === 'string'
       && /^data:image\/(png|jpeg|webp|gif);base64,/.test(source.src)
       && source.src.length <= 2500000
@@ -1129,7 +1126,6 @@ export function apply(ctx, config = {}) {
               font: { type: 'string', required: false, enum: ['', 'noto-sans-sc', 'noto-serif-sc', 'zcool-xiaowei', 'zcool-huangyou', 'ma-shan-zheng', 'playfair'] },
               src: { type: 'string', required: false, description: 'Image layer source as a data:image/… URL.' },
               value: { type: 'string', required: false, description: 'Badge or QR payload.' },
-              shape: { type: 'string', required: false, enum: ['square', 'circle'], description: 'QR outer shape: standard square (default) or circular emblem — a radial tick ring around a scannable square code centred in a white disc.' },
               textColor: { type: 'string', required: false, description: 'Badge text colour as #rrggbb.' },
               lineHeight: { type: 'number', required: false, description: 'Line height multiplier.' },
               letterSpacing: { type: 'number', required: false, description: 'Letter spacing in pixels, -10 to 40.' },
@@ -1199,7 +1195,6 @@ export function apply(ctx, config = {}) {
                   maxWidth: { type: 'number' },
                   kind: { type: 'string', enum: ['text', 'image', 'qr', 'badge'] },
                   value: { type: 'string' },
-                  shape: { type: 'string', enum: ['square', 'circle'], description: 'QR outer shape (circle = radial tick ring around a scannable square code).' },
                   textColor: { type: 'string' },
                   width: { type: 'number' },
                   opacity: { type: 'number' },

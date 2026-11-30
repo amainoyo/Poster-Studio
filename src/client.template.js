@@ -402,9 +402,6 @@ void main(){
         addQr: 'Add QR',
         qrValue: 'Link or text',
         qrColor: 'QR color',
-        qrShape: 'Shape',
-        shapeSquare: 'Square',
-        shapeCircle: 'Circle',
         color: 'Color',
         sizeLabel: 'Size',
         badgeLayer: 'Badge',
@@ -523,9 +520,6 @@ void main(){
         addQr: '添加二维码',
         qrValue: '链接或文本',
         qrColor: '二维码颜色',
-        qrShape: '形状',
-        shapeSquare: '方形',
-        shapeCircle: '圆形',
         color: '颜色',
         sizeLabel: '大小',
         badgeLayer: '角标',
@@ -716,7 +710,6 @@ void main(){
           if (typeof entry.width === 'number' && entry.width >= 0.02 && entry.width <= 1.5) layer.width = entry.width;
           if (typeof entry.opacity === 'number' && entry.opacity >= 0 && entry.opacity <= 1) layer.opacity = entry.opacity;
           if (typeof entry.value === 'string' && entry.value.length <= 2000) layer.value = entry.value;
-          if (entry.dotShape === 'square' || entry.dotShape === 'circle') layer.dotShape = entry.dotShape;
           const textColor = normalizeColor(entry.textColor);
           if (textColor !== undefined) layer.textColor = textColor;
           if (typeof entry.italic === 'boolean') layer.italic = entry.italic;
@@ -1534,29 +1527,10 @@ void main(){
             ctx.fillRect(qrLeft, qrTop, drawWidth, drawWidth);
           }
           ctx.fillStyle = normalizeColor(layer.color) || '#000000';
-          // Round modules are drawn as slightly overlapping discs so the pattern
-          // stays connected (and scannable). The three finder eyes and their
-          // timing lines keep rounded-square modules, as every dot-style QR does.
-          const round = layer.dotShape === 'circle';
-          const radius = cell * 0.53;
-          const last = qr.count - 1;
-          const isFinder = (row, col) => (row < 8 || row > last - 8) && (col < 8 || col > last - 8);
           for (let row = 0; row < qr.count; row += 1) {
             for (let col = 0; col < qr.count; col += 1) {
               if (!qr.rows[row][col]) continue;
-              const left = qrLeft + (col + quiet) * cell;
-              const top = qrTop + (row + quiet) * cell;
-              if (!round) {
-                ctx.fillRect(left, top, cell + 0.4, cell + 0.4);
-              } else if (isFinder(row, col)) {
-                ctx.beginPath();
-                ctx.roundRect(left, top, cell + 0.4, cell + 0.4, cell * 0.3);
-                ctx.fill();
-              } else {
-                ctx.beginPath();
-                ctx.arc(left + cell / 2, top + cell / 2, radius, 0, Math.PI * 2);
-                ctx.fill();
-              }
+              ctx.fillRect(qrLeft + (col + quiet) * cell, qrTop + (row + quiet) * cell, cell + 0.4, cell + 0.4);
             }
           }
           ctx.restore();
@@ -3052,7 +3026,7 @@ void main(){
         store.applySpec({
           layers: [
             ...spec.layers,
-            { id: `qr-${n}`, kind: 'qr', value: 'https://', text: '', size: 28, weight: 400, align: 'center', x: 0.5, y: 0.5, width: 0.28, opacity: 1, color: '#000000', lineHeight: 1.4, letterSpacing: 0, maxWidth: 0.8, dotShape: 'square' },
+            { id: `qr-${n}`, kind: 'qr', value: 'https://', text: '', size: 28, weight: 400, align: 'center', x: 0.5, y: 0.5, width: 0.28, opacity: 1, color: '#000000', lineHeight: 1.4, letterSpacing: 0, maxWidth: 0.8 },
           ],
         });
         setCollapseOverrides((current) => new Map(current).set(`qr-${n}`, false));
@@ -3252,18 +3226,6 @@ void main(){
                 title: store.translate('qrColor'),
                 onChange: (event) => patchLayer(layer.id, { color: event.target.value }),
                 style: { width: 28, height: 24, padding: 0, border: '1px solid var(--dsw-alias-border-l1, #34343c)', borderRadius: 5, background: 'transparent', cursor: 'pointer', flex: '0 0 auto' },
-              }),
-            ]),
-            h('div', { key: 'shape', style: { display: 'flex', alignItems: 'center', gap: 8 } }, [
-              h('span', { key: 'label', style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #9a9aa6)', flex: '0 0 auto' } }, store.translate('qrShape')),
-              h(Segmented, {
-                key: 'seg',
-                value: layer.dotShape === 'circle' ? 'circle' : 'square',
-                options: [
-                  { value: 'square', label: store.translate('shapeSquare') },
-                  { value: 'circle', label: store.translate('shapeCircle') },
-                ],
-                onChange: (value) => patchLayer(layer.id, { dotShape: value }),
               }),
             ]),
             transformRow(layer),

@@ -40,5 +40,29 @@ check('base is never mutated', base.layers.length === 3 && base.layers[0].size =
 const r5 = applyPatch(base, { size: '1200x628', title: 'Hello' });
 check('applyPatch preserves per-size overrides', r5.sizeOverrides && r5.sizeOverrides['1200x628'] && r5.sizeOverrides['1200x628'].title.x === 0.3);
 
-console.log(pass === 8 ? 'ALL PASS' : 'FAILED ' + (8 - pass));
-process.exit(pass === 8 ? 0 : 1);
+// Tool-call payloads can arrive with every scalar serialised as text
+// ("36" instead of 36) because some model bridges stringify arguments.
+const r6 = applyPatch(base, { shader: { speed: '0.6', bloom: '0.9', paused: 'true' } });
+check('stringified shader numbers are coerced', r6.shader.speed === 0.6 && r6.shader.bloom === 0.9);
+check('stringified booleans are coerced', r6.shader.paused === true);
+
+const r7 = applyPatch(base, { layers: [{ id: 'title', size: '120', weight: '700', x: '0.3', y: '0.5' }] });
+const t7 = r7.layers.find((l) => l.id === 'title');
+check('stringified layer numbers are coerced', t7.size === 120 && t7.weight === 700 && t7.x === 0.3 && t7.y === 0.5);
+
+const r8 = applyPatch(base, { background: { opacity: '0.42' } });
+check('stringified backdrop opacity is coerced', r8.background.opacity === 0.42);
+
+const r9 = applyPatch(base, { layers: [{ id: 'only' }], replace: 'true' });
+check('stringified replace flag is honoured', r9.layers.length === 1 && r9.layers[0].id === 'only');
+
+const r10 = applyPatch(base, { sizeOverrides: { '1200x628': { title: { x: '0.4', size: '90' } } } });
+check('stringified per-size overrides are coerced', r10.sizeOverrides['1200x628'].title.x === 0.4 && r10.sizeOverrides['1200x628'].title.size === 90);
+
+const r11 = applyPatch(base, { layers: [{ id: 'title', italic: 'true', flipH: 'false' }] });
+const t11 = r11.layers.find((l) => l.id === 'title');
+check('stringified layer booleans are coerced', t11.italic === true && t11.flipH === false);
+
+const TOTAL = 15;
+console.log(pass === TOTAL ? 'ALL PASS' : 'FAILED ' + (TOTAL - pass));
+process.exit(pass === TOTAL ? 0 : 1);

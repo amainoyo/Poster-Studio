@@ -145,6 +145,41 @@ function defaultSpec(config = {}) {
 }
 
 /**
+ * Coerce one value into a finite number.
+ * Tool-call payloads can arrive with every scalar serialised as text
+ * ("36" instead of 36) because some model bridges stringify arguments.
+ * Accept both shapes so a designer's numbers are never silently dropped.
+ * @param {unknown} value - candidate value.
+ * @returns {number | undefined} the number, or undefined when unusable.
+ */
+function toNumber(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text === '') return undefined;
+    const parsed = Number(text);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Coerce one value into a boolean.
+ * @param {unknown} value - candidate value.
+ * @returns {boolean | undefined} the boolean, or undefined when unusable.
+ */
+function toBoolean(value) {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value !== 0 : undefined;
+  if (typeof value === 'string') {
+    const text = value.trim().toLowerCase();
+    if (text === 'true' || text === 'yes' || text === 'on' || text === '1') return true;
+    if (text === 'false' || text === 'no' || text === 'off' || text === '0') return false;
+  }
+  return undefined;
+}
+
+/**
  * Clamp one number into a range.
  * @param {unknown} value - candidate number.
  * @param {number} min - lower bound.
@@ -153,8 +188,9 @@ function defaultSpec(config = {}) {
  * @returns {number} the clamped number.
  */
 function clamp(value, min, max, fallback) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, value));
+  const number = toNumber(value);
+  if (number === undefined) return fallback;
+  return Math.min(max, Math.max(min, number));
 }
 
 /**
@@ -188,20 +224,23 @@ const GENERIC_LAYER = {
 function normalizeLayer(value, fallback) {
   const source = value && typeof value === 'object' ? value : {};
   const align = source.align === 'left' || source.align === 'right' ? source.align : fallback.align;
+  const weight = toNumber(source.weight);
+  const outline = toNumber(source.outline);
+  const shadow = toNumber(source.shadow);
   return {
     id: typeof source.id === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(source.id) ? source.id : fallback.id,
     text: typeof source.text === 'string'
       ? source.text
       : (typeof source.text === 'number' && Number.isFinite(source.text) ? String(source.text) : fallback.text),
     size: Math.round(clamp(source.size, 8, 2000, fallback.size)),
-    weight: typeof source.weight === 'number' && source.weight >= 100 && source.weight <= 900
-      ? Math.round(source.weight)
+    weight: weight !== undefined && weight >= 100 && weight <= 900
+      ? Math.round(weight)
       : fallback.weight,
-    italic: typeof source.italic === 'boolean' ? source.italic : Boolean(fallback.italic),
-    underline: typeof source.underline === 'boolean' ? source.underline : Boolean(fallback.underline),
-    locked: typeof source.locked === 'boolean' ? source.locked : Boolean(fallback.locked),
-    outline: typeof source.outline === 'number' && source.outline >= 0 && source.outline <= 1 ? source.outline : (typeof fallback.outline === 'number' ? fallback.outline : 0),
-    shadow: typeof source.shadow === 'number' && source.shadow >= 0 && source.shadow <= 1 ? source.shadow : (typeof fallback.shadow === 'number' ? fallback.shadow : 0),
+    italic: toBoolean(source.italic) ?? Boolean(fallback.italic),
+    underline: toBoolean(source.underline) ?? Boolean(fallback.underline),
+    locked: toBoolean(source.locked) ?? Boolean(fallback.locked),
+    outline: outline !== undefined && outline >= 0 && outline <= 1 ? outline : (typeof fallback.outline === 'number' ? fallback.outline : 0),
+    shadow: shadow !== undefined && shadow >= 0 && shadow <= 1 ? shadow : (typeof fallback.shadow === 'number' ? fallback.shadow : 0),
     outlineColor: typeof source.outlineColor === 'string' && /^#[0-9a-f]{6}$/i.test(source.outlineColor)
       ? source.outlineColor.toLowerCase()
       : (typeof fallback.outlineColor === 'string' ? fallback.outlineColor.toLowerCase() : '#000000'),
@@ -217,13 +256,13 @@ function normalizeLayer(value, fallback) {
     lineHeight: clamp(source.lineHeight, 0.8, 3, fallback.lineHeight),
     letterSpacing: clamp(source.letterSpacing, -10, 40, fallback.letterSpacing),
     rotate: clamp(source.rotate, -180, 180, Number(fallback.rotate) || 0),
-    flipH: typeof source.flipH === 'boolean' ? source.flipH : Boolean(fallback.flipH),
-    flipV: typeof source.flipV === 'boolean' ? source.flipV : Boolean(fallback.flipV),
+    flipH: toBoolean(source.flipH) ?? Boolean(fallback.flipH),
+    flipV: toBoolean(source.flipV) ?? Boolean(fallback.flipV),
     color2: typeof source.color2 === 'string' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(source.color2)
       ? source.color2.toLowerCase()
       : (typeof fallback.color2 === 'string' ? fallback.color2 : ''),
     glow: clamp(source.glow, 0, 1, Number(fallback.glow) || 0),
-    vertical: typeof source.vertical === 'boolean' ? source.vertical : Boolean(fallback.vertical),
+    vertical: toBoolean(source.vertical) ?? Boolean(fallback.vertical),
     maxWidth: clamp(source.maxWidth, 0.2, 1, fallback.maxWidth),
     kind: source.kind === 'image' || source.kind === 'qr' || source.kind === 'badge'
       ? source.kind
@@ -265,9 +304,12 @@ function cloneOverrides(value) {
     for (const [id, over] of Object.entries(byLayer)) {
       if (!over || typeof over !== 'object') continue;
       const clean = {};
-      if (typeof over.x === 'number' && over.x >= 0 && over.x <= 1) clean.x = over.x;
-      if (typeof over.y === 'number' && over.y >= 0 && over.y <= 1) clean.y = over.y;
-      if (typeof over.size === 'number' && over.size >= 8 && over.size <= 2000) clean.size = Math.round(over.size);
+      const x = toNumber(over.x);
+      const y = toNumber(over.y);
+      const size = toNumber(over.size);
+      if (x !== undefined && x >= 0 && x <= 1) clean.x = x;
+      if (y !== undefined && y >= 0 && y <= 1) clean.y = y;
+      if (size !== undefined && size >= 8 && size <= 2000) clean.size = Math.round(size);
       if (Object.keys(clean).length > 0) bucket[id] = clean;
     }
     if (Object.keys(bucket).length > 0) out[size] = bucket;
@@ -312,7 +354,7 @@ function normalizeSpec(value, base) {
     shader.lightCore = clamp(source.shader.lightCore, 0, 1, shader.lightCore);
     shader.lightHalo = clamp(source.shader.lightHalo, 0, 1, shader.lightHalo);
     shader.speed = clamp(source.shader.speed, 0, 4, shader.speed);
-    shader.paused = typeof source.shader.paused === 'boolean' ? source.shader.paused : shader.paused;
+    shader.paused = toBoolean(source.shader.paused) ?? shader.paused;
   }
   const background = { ...(base.background ?? {}) };
   if (source.background && typeof source.background === 'object') {
@@ -383,13 +425,30 @@ export function applyPatch(base, patch) {
     next.layers = next.layers.filter((layer) => !doomed.has(layer.id));
   }
   if (Array.isArray(patch.layers)) {
-    if (patch.replace === true) next.layers = [];
+    if (toBoolean(patch.replace) === true) next.layers = [];
     for (const entry of patch.layers) {
       if (!entry || typeof entry !== 'object') continue;
       const existing = next.layers.find((layer) => entry.id !== undefined && layer.id === entry.id);
       if (existing) Object.assign(existing, normalizeLayer(entry, existing));
       else if (next.layers.length < 12) next.layers.push(normalizeLayer(entry, GENERIC_LAYER));
     }
+  }
+  if (toBoolean(patch.replace) === true) {
+    if (patch.sizeOverrides !== undefined) next.sizeOverrides = cloneOverrides(patch.sizeOverrides);
+  } else if (patch.sizeOverrides && typeof patch.sizeOverrides === 'object') {
+    // Per-size layout overrides merge per canvas size and per layer id, so a
+    // tool can retune one size without disturbing the others.
+    const merged = { ...next.sizeOverrides };
+    for (const [size, byLayer] of Object.entries(patch.sizeOverrides)) {
+      if (!byLayer || typeof byLayer !== 'object') continue;
+      const bucket = { ...(merged[size] ?? {}) };
+      for (const [id, over] of Object.entries(byLayer)) {
+        if (!over || typeof over !== 'object') continue;
+        bucket[id] = { ...(bucket[id] ?? {}), ...over };
+      }
+      merged[size] = bucket;
+    }
+    next.sizeOverrides = cloneOverrides(merged);
   }
   return next;
 }
@@ -1262,7 +1321,7 @@ export function apply(ctx, config = {}) {
       },
       async execute(args) {
         const patch = args && typeof args === 'object' ? args : {};
-        if (patch.reset === true) {
+        if (toBoolean(patch.reset) === true) {
           spec = {
             ...base,
             layers: base.layers.map((layer) => ({ ...layer })),
@@ -1300,7 +1359,7 @@ export function apply(ctx, config = {}) {
         if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
           return { kind: 'error', text: 'The poster payload must be a JSON object.' };
         }
-        spec = patch.reset === true
+        spec = toBoolean(patch.reset) === true
           ? {
             ...base,
             layers: base.layers.map((layer) => ({ ...layer })),

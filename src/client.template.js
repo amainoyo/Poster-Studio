@@ -605,6 +605,41 @@ void main(){
     }
 
     /**
+     * Coerce one value into a finite number.
+     * Tool-call payloads can arrive with every scalar serialised as text
+     * ("36" instead of 36) because some model bridges stringify arguments.
+     * Accept both shapes so a designer's numbers are never silently dropped.
+     * @param {unknown} value - candidate value.
+     * @returns {number | undefined} the number, or undefined when unusable.
+     */
+    function toNumber(value) {
+      if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+      if (typeof value === 'string') {
+        const text = value.trim();
+        if (text === '') return undefined;
+        const parsed = Number(text);
+        return Number.isFinite(parsed) ? parsed : undefined;
+      }
+      return undefined;
+    }
+
+    /**
+     * Coerce one value into a boolean.
+     * @param {unknown} value - candidate value.
+     * @returns {boolean | undefined} the boolean, or undefined when unusable.
+     */
+    function toBoolean(value) {
+      if (typeof value === 'boolean') return value;
+      if (typeof value === 'number') return Number.isFinite(value) ? value !== 0 : undefined;
+      if (typeof value === 'string') {
+        const text = value.trim().toLowerCase();
+        if (text === 'true' || text === 'yes' || text === 'on' || text === '1') return true;
+        if (text === 'false' || text === 'no' || text === 'off' || text === '0') return false;
+      }
+      return undefined;
+    }
+
+    /**
      * Deep-copy a per-size overrides map ({ [size]: { [layerId]: { x,y,size } } }).
      * @param {Record<string, any> | undefined} value - the overrides map.
      * @returns {Record<string, any>} a fresh copy.
@@ -618,9 +653,12 @@ void main(){
         for (const [id, over] of Object.entries(byLayer)) {
           if (!over || typeof over !== 'object') continue;
           const clean = {};
-          if (typeof over.x === 'number' && over.x >= 0 && over.x <= 1) clean.x = over.x;
-          if (typeof over.y === 'number' && over.y >= 0 && over.y <= 1) clean.y = over.y;
-          if (typeof over.size === 'number' && over.size >= 8 && over.size <= 2000) clean.size = over.size;
+          const x = toNumber(over.x);
+          const y = toNumber(over.y);
+          const size = toNumber(over.size);
+          if (x !== undefined && x >= 0 && x <= 1) clean.x = x;
+          if (y !== undefined && y >= 0 && y <= 1) clean.y = y;
+          if (size !== undefined && size >= 8 && size <= 2000) clean.size = size;
           out[size][id] = clean;
         }
       }
@@ -649,8 +687,9 @@ void main(){
         if (typeof patch.background.image === 'string' && (patch.background.image.length === 0 || patch.background.image.startsWith('data:image/'))) {
           next.background.image = patch.background.image;
         }
-        if (typeof patch.background.opacity === 'number' && Number.isFinite(patch.background.opacity)) {
-          next.background.opacity = Math.min(1, Math.max(0, patch.background.opacity));
+        const opacity = toNumber(patch.background.opacity);
+        if (opacity !== undefined) {
+          next.background.opacity = Math.min(1, Math.max(0, opacity));
         }
       }
       if (typeof patch.size === 'string' && (SIZES[patch.size] || CUSTOM_SIZE_RE.test(patch.size))) next.size = patch.size;
@@ -664,9 +703,11 @@ void main(){
         for (const key of Object.keys(next.shader)) {
           const value = patch.shader[key];
           if (typeof next.shader[key] === 'boolean') {
-            if (typeof value === 'boolean') next.shader[key] = value;
-          } else if (typeof value === 'number' && Number.isFinite(value)) {
-            next.shader[key] = value;
+            const flag = toBoolean(value);
+            if (flag !== undefined) next.shader[key] = flag;
+          } else {
+            const number = toNumber(value);
+            if (number !== undefined) next.shader[key] = number;
           }
         }
       }
@@ -679,7 +720,7 @@ void main(){
         // Incremental semantics: layers named in the patch update in place or get
         // appended; unlisted layers survive. remove deletes by id; replace:true
         // swaps the whole set (import / version rollback payloads use it).
-        const list = patch.replace === true ? [] : next.layers.map((layer) => ({ ...layer }));
+        const list = toBoolean(patch.replace) === true ? [] : next.layers.map((layer) => ({ ...layer }));
         for (const entry of patch.layers) {
           if (!entry || typeof entry !== 'object') continue;
           const fallback = base.layers.find((candidate) => candidate.id === entry.id) ?? GENERIC;
@@ -689,34 +730,53 @@ void main(){
           // Tool/import payloads sometimes carry bare numbers ("2027" → 2027);
           // keep the design intent instead of silently dropping the layer text.
           else if (typeof entry.text === 'number' && Number.isFinite(entry.text)) layer.text = String(entry.text);
-          if (typeof entry.size === 'number' && Number.isFinite(entry.size)) layer.size = Math.min(2000, Math.max(8, Math.round(entry.size)));
-          if (typeof entry.weight === 'number' && entry.weight >= 100 && entry.weight <= 900) layer.weight = Math.round(entry.weight);
+          const size = toNumber(entry.size);
+          const weight = toNumber(entry.weight);
+          const x = toNumber(entry.x);
+          const y = toNumber(entry.y);
+          const lineHeight = toNumber(entry.lineHeight);
+          const letterSpacing = toNumber(entry.letterSpacing);
+          const rotate = toNumber(entry.rotate);
+          const glow = toNumber(entry.glow);
+          const maxWidth = toNumber(entry.maxWidth);
+          const width = toNumber(entry.width);
+          const opacity = toNumber(entry.opacity);
+          const outline = toNumber(entry.outline);
+          const shadow = toNumber(entry.shadow);
+          if (size !== undefined) layer.size = Math.min(2000, Math.max(8, Math.round(size)));
+          if (weight !== undefined && weight >= 100 && weight <= 900) layer.weight = Math.round(weight);
           if (entry.align === 'left' || entry.align === 'center' || entry.align === 'right') layer.align = entry.align;
-          if (typeof entry.x === 'number' && entry.x >= 0 && entry.x <= 1) layer.x = entry.x;
-          if (typeof entry.y === 'number' && entry.y >= 0 && entry.y <= 1) layer.y = entry.y;
+          if (x !== undefined && x >= 0 && x <= 1) layer.x = x;
+          if (y !== undefined && y >= 0 && y <= 1) layer.y = y;
           const color = normalizeColor(entry.color);
           if (color !== undefined) layer.color = color;
-          if (typeof entry.lineHeight === 'number' && entry.lineHeight >= 0.8 && entry.lineHeight <= 3) layer.lineHeight = entry.lineHeight;
-          if (typeof entry.letterSpacing === 'number' && entry.letterSpacing >= -10 && entry.letterSpacing <= 40) layer.letterSpacing = entry.letterSpacing;
-          if (typeof entry.rotate === 'number' && entry.rotate >= -180 && entry.rotate <= 180) layer.rotate = entry.rotate;
-          if (typeof entry.flipH === 'boolean') layer.flipH = entry.flipH;
-          if (typeof entry.flipV === 'boolean') layer.flipV = entry.flipV;
+          if (lineHeight !== undefined && lineHeight >= 0.8 && lineHeight <= 3) layer.lineHeight = lineHeight;
+          if (letterSpacing !== undefined && letterSpacing >= -10 && letterSpacing <= 40) layer.letterSpacing = letterSpacing;
+          if (rotate !== undefined && rotate >= -180 && rotate <= 180) layer.rotate = rotate;
+          const flipH = toBoolean(entry.flipH);
+          const flipV = toBoolean(entry.flipV);
+          const vertical = toBoolean(entry.vertical);
+          const italic = toBoolean(entry.italic);
+          const underline = toBoolean(entry.underline);
+          const locked = toBoolean(entry.locked);
+          if (flipH !== undefined) layer.flipH = flipH;
+          if (flipV !== undefined) layer.flipV = flipV;
           if (typeof entry.color2 === 'string') layer.color2 = entry.color2;
-          if (typeof entry.glow === 'number' && entry.glow >= 0 && entry.glow <= 1) layer.glow = entry.glow;
-          if (typeof entry.vertical === 'boolean') layer.vertical = entry.vertical;
-          if (typeof entry.maxWidth === 'number' && entry.maxWidth >= 0.2 && entry.maxWidth <= 1) layer.maxWidth = entry.maxWidth;
+          if (glow !== undefined && glow >= 0 && glow <= 1) layer.glow = glow;
+          if (vertical !== undefined) layer.vertical = vertical;
+          if (maxWidth !== undefined && maxWidth >= 0.2 && maxWidth <= 1) layer.maxWidth = maxWidth;
           if (entry.kind === 'text' || entry.kind === 'image' || entry.kind === 'qr' || entry.kind === 'badge') layer.kind = entry.kind;
           if (typeof entry.src === 'string' && (entry.src.length === 0 || entry.src.startsWith('data:image/'))) layer.src = entry.src;
-          if (typeof entry.width === 'number' && entry.width >= 0.02 && entry.width <= 1.5) layer.width = entry.width;
-          if (typeof entry.opacity === 'number' && entry.opacity >= 0 && entry.opacity <= 1) layer.opacity = entry.opacity;
+          if (width !== undefined && width >= 0.02 && width <= 1.5) layer.width = width;
+          if (opacity !== undefined && opacity >= 0 && opacity <= 1) layer.opacity = opacity;
           if (typeof entry.value === 'string' && entry.value.length <= 2000) layer.value = entry.value;
           const textColor = normalizeColor(entry.textColor);
           if (textColor !== undefined) layer.textColor = textColor;
-          if (typeof entry.italic === 'boolean') layer.italic = entry.italic;
-          if (typeof entry.underline === 'boolean') layer.underline = entry.underline;
-          if (typeof entry.locked === 'boolean') layer.locked = entry.locked;
-          if (typeof entry.outline === 'number' && Number.isFinite(entry.outline)) layer.outline = Math.min(1, Math.max(0, entry.outline));
-          if (typeof entry.shadow === 'number' && Number.isFinite(entry.shadow)) layer.shadow = Math.min(1, Math.max(0, entry.shadow));
+          if (italic !== undefined) layer.italic = italic;
+          if (underline !== undefined) layer.underline = underline;
+          if (locked !== undefined) layer.locked = locked;
+          if (outline !== undefined) layer.outline = Math.min(1, Math.max(0, outline));
+          if (shadow !== undefined) layer.shadow = Math.min(1, Math.max(0, shadow));
           const outlineColor = normalizeColor(entry.outlineColor);
           if (outlineColor !== undefined) layer.outlineColor = outlineColor;
           if (typeof entry.font === 'string') layer.font = entry.font;
@@ -726,7 +786,7 @@ void main(){
         }
         next.layers = list.slice(0, 12);
       }
-      if (patch.replace === true) {
+      if (toBoolean(patch.replace) === true) {
         // A replace payload is authoritative: per-size overrides point at the
         // previous layer set, so they only survive when the payload ships its own.
         next.sizeOverrides = cloneOverrides(patch.sizeOverrides);

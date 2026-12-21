@@ -1,34 +1,27 @@
 window.__ModuleLoader__.load({
   id: '@oyang/dsh-poster-studio',
   factory(require) {
-    // Vendored React pair. The harness frame renders plugin occupants with
-    // its own bundled React while the module loader may hand out a different
-    // copy, so hook calls cross instances and die (React #321). Every plugin
-    // tree therefore mounts through this private, coherent pair: occupants
-    // stay hook-free (class shells) and the whole UI renders in our root.
-    let React = null;
-    let ReactDOM = null;
+    // React comes from the harness browser module table (React 19). The host
+    // frame renders plugin occupants with that same copy, so elements created
+    // here stay renderable by the host reconciler.
+    //
+    // A plugin must NOT ship its own React copy: React 18 elements carry
+    // $$typeof Symbol.for('react.element'), while React 19 expects
+    // Symbol.for('react.transitional.element'). The host reconciler rejects a
+    // foreign element with "Minified React error #525" (an element from an
+    // older React), which crashed every slot this plugin registered.
+    const React = require('react');
+    let createRoot = null;
     try {
-      const prevR = typeof window !== 'undefined' ? window.React : undefined;
-      const prevD = typeof window !== 'undefined' ? window.ReactDOM : undefined;
-      __REACT_UMD__;
-      __REACT_DOM_UMD__;
-      if (typeof window !== 'undefined' && window.React && window.ReactDOM) {
-        React = window.React;
-        ReactDOM = window.ReactDOM;
-      }
-      if (typeof window !== 'undefined') {
-        if (prevR === undefined) delete window.React; else window.React = prevR;
-        if (prevD === undefined) delete window.ReactDOM; else window.ReactDOM = prevD;
-      }
+      createRoot = require('react-dom/client').createRoot;
     } catch (error) { void error; }
-    if (!React) React = require('react');
-    if (!ReactDOM) {
+    if (!createRoot) {
       try {
-        ReactDOM = require('react-dom');
-      } catch {
-        ReactDOM = null;
-      }
+        createRoot = require('react-dom').createRoot;
+      } catch (error) { void error; }
+    }
+    if (typeof createRoot !== 'function') {
+      throw new Error('poster-studio: react-dom/client is unavailable in the module table');
     }
     const h = React.createElement;
 
@@ -2373,7 +2366,9 @@ void main(){
         this.state = { claimed: false };
         this.id = ++panelLeaseSeq;
         this.timer = null;
+        this.watch = null;
         this.node = null;
+        this.root = null;
       }
       claim() {
         if (panelLeaseOwner !== null) return false;
@@ -2381,31 +2376,71 @@ void main(){
         this.setState({ claimed: true });
         return true;
       }
+      /**
+       * Make sure the panel owns a live root that is still attached to the
+       * document. The panel DOM lives outside the host's React tree, so a
+       * host reload, a portal swap or a deferred teardown can leave it on
+       * screen while its root is gone: the panel keeps its pixels and stops
+       * taking clicks. Rebuild the root when that happens.
+       */
+      ensureRoot() {
+        if (!this.state.claimed) return;
+        if (this.node && !this.node.isConnected) {
+          const stale = this.node;
+          const staleRoot = this.root;
+          this.node = null;
+          this.root = null;
+          setTimeout(() => {
+            try { if (staleRoot) staleRoot.unmount(); } catch { /* the root may already be gone */ }
+            stale.remove();
+          }, 0);
+        }
+        if (!this.node) {
+          if (typeof document === 'undefined' || !document.body) return;
+          this.node = document.createElement('div');
+          this.node.setAttribute('data-poster-studio-root', '');
+          document.body.appendChild(this.node);
+          this.root = createRoot(this.node);
+        }
+        this.root.render(h(PosterPanel, {}));
+      }
       componentDidMount() {
         posterHosts.add(this);
+        // The panel is its own React root, so nothing else re-renders it
+        // when the host moves on. Watch the attachment and rebuild the root
+        // when the host detached it.
+        this.watch = setInterval(() => {
+          if (this.state.claimed && this.node && !this.node.isConnected) this.ensureRoot();
+        }, 2000);
         if (this.claim()) return;
         this.timer = setInterval(() => { if (this.claim() && this.timer) { clearInterval(this.timer); this.timer = null; } }, 900);
       }
       componentDidUpdate() {
-        if (this.state.claimed && !this.node && typeof document !== 'undefined' && document.body) {
-          this.node = document.createElement('div');
-          this.node.setAttribute('data-poster-studio-root', '');
-          document.body.appendChild(this.node);
-          ReactDOM.render(h(PosterPanel, {}), this.node);
-        }
+        // Upstream's mount shell re-renders its root on every host update;
+        // keep the same recovery path here.
+        this.ensureRoot();
       }
       componentWillUnmount() {
         posterHosts.delete(this);
         if (this.timer) clearInterval(this.timer);
+        if (this.watch) clearInterval(this.watch);
         if (panelLeaseOwner === this.id) {
           panelLeaseOwner = null;
           for (const peer of posterHosts) { if (peer !== this && !peer.state.claimed && peer.claim()) break; }
         }
         if (this.node) {
           const node = this.node;
+          const root = this.root;
           this.node = null;
-          ReactDOM.unmountComponentAtNode(node);
-          node.remove();
+          this.root = null;
+          // Unmount outside the host's commit phase: React refuses a
+          // synchronous unmount while another root is rendering.
+          setTimeout(() => {
+            if (root) {
+              try { root.unmount(); } catch { /* the root may already be gone */ }
+            }
+            node.remove();
+          }, 0);
         }
       }
       render() {
@@ -2421,6 +2456,7 @@ void main(){
           super(props);
           this.anchor = null;
           this.node = null;
+          this.root = null;
         }
         attach(el) { this.anchor = el; }
         paint() {
@@ -2428,17 +2464,24 @@ void main(){
             this.node = document.createElement('div');
             this.node.setAttribute('data-poster-studio-mount', '');
             this.anchor.parentNode.insertBefore(this.node, this.anchor);
-            ReactDOM.render(elementFactory(this.props), this.node);
+            this.root = createRoot(this.node);
+            this.root.render(elementFactory(this.props));
           }
         }
         componentDidMount() { this.paint(); }
-        componentDidUpdate() { if (this.node) ReactDOM.render(elementFactory(this.props), this.node); else this.paint(); }
+        componentDidUpdate() { if (this.node && this.root) this.root.render(elementFactory(this.props)); else this.paint(); }
         componentWillUnmount() {
           if (this.node) {
             const node = this.node;
+            const root = this.root;
             this.node = null;
-            ReactDOM.unmountComponentAtNode(node);
-            node.remove();
+            this.root = null;
+            setTimeout(() => {
+              if (root) {
+                try { root.unmount(); } catch { /* the root may already be gone */ }
+              }
+              node.remove();
+            }, 0);
           }
         }
         render() {

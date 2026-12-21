@@ -6,6 +6,36 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 English | [中文](#中文)
 
+## [1.3.4] - 2026-12-21
+
+### Changed
+
+- **The client now takes React 19 from the Harness browser module table**
+  instead of vendoring its own React 18 UMD pair. A plugin must not ship its
+  own React copy: React 18 elements carry `Symbol.for('react.element')` while
+  React 19 expects `Symbol.for('react.transitional.element')`, and the host
+  reconciler rejects a foreign element with "Minified React error #525".
+  The client artifact shrinks from 578 KiB to 441 KiB, and `react` /
+  `react-dom` move to `^19.3.1`. The panel and every slot occupant mount
+  through `createRoot` from `react-dom/client`.
+- The panel's own React root is rebuilt when the host detaches it: the host
+  re-renders the panel on every update, and a watchdog rebuilds the root when
+  its node leaves the document. Previously the panel could keep its pixels
+  while its root was gone, so its buttons (size, fullscreen, close) stopped
+  responding until the panel was reopened.
+
+### Fixed
+
+- **An agent's `reset` and the panel's reset button now land on the same
+  design.** The Host's default follows the bundled welcome preset, so the
+  reset design carries the same headline, supporting line, credit, sizes and
+  colours as the panel's own reset.
+
+### Added
+
+- `scripts/patch-semantics.test.mjs` asserts that the Host's default design
+  matches `presets/welcome.json` (16 checks in total).
+
 ## [1.3.3] - 2026-12-17
 
 ### Fixed
@@ -54,6 +84,33 @@ English | [中文](#中文)
 
 # 中文
 
+## [1.3.4] - 2026-12-21
+
+### 变更
+
+- **客户端改为使用 Harness 浏览器模块表里的 React 19**，不再捆绑自己的
+  React 18 UMD 对。插件不应自带 React 副本：React 18 元素携带
+  `Symbol.for('react.element')`，而 React 19 期望
+  `Symbol.for('react.transitional.element')`，宿主调和器会以
+  "Minified React error #525" 拒绝外来元素。客户端产物从 578 KiB 降到
+  441 KiB，`react` / `react-dom` 依赖提升为 `^19.3.1`；面板与所有插槽占用者
+  统一通过 `react-dom/client` 的 `createRoot` 挂载。
+- 面板自身的 React 根在宿主将其摘除时会被重建：宿主每次更新都会重渲染
+  面板，另有一个看门狗在节点离开文档时重建根。此前可能出现「面板画面还在
+  但根已经没了」的状态——标题栏的尺寸、全屏、关闭按钮会全部失灵，直到重新
+  打开面板才恢复。
+
+### 修复
+
+- **Agent 的 `reset` 与面板的重置按钮现在落在同一份设计上。** 宿主侧的默认
+  设计跟随内置欢迎预设，因此重置得到的标题、副标题、落款、字号与配色与面板
+  重置完全一致。
+
+### 新增
+
+- `scripts/patch-semantics.test.mjs` 断言宿主默认设计与
+  `presets/welcome.json` 一致（用例总数 16 条）。
+
 ## [1.3.3] - 2026-12-17
 
 ### 修复
@@ -94,6 +151,7 @@ English | [中文](#中文)
 
 ## [1.0.0] - 2026-11-09
 
+[1.3.4]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.4
 [1.3.3]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.3
 [1.3.2]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.2
 [1.3.1]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.1

@@ -1,4 +1,5 @@
-import { applyPatch } from '../index.js';
+import { readFileSync } from 'node:fs';
+import { applyPatch, defaultDesign } from '../index.js';
 
 const base = {
   size: '1080x1350',
@@ -63,6 +64,16 @@ const r11 = applyPatch(base, { layers: [{ id: 'title', italic: 'true', flipH: 'f
 const t11 = r11.layers.find((l) => l.id === 'title');
 check('stringified layer booleans are coerced', t11.italic === true && t11.flipH === false);
 
-const TOTAL = 15;
+// The Host's `reset` and the panel's reset button must land on the same
+// design, so the Host default follows the bundled welcome preset.
+const welcome = JSON.parse(readFileSync(new URL('../presets/welcome.json', import.meta.url), 'utf8'));
+const design = defaultDesign();
+check('the default design matches the welcome preset',
+  design.size === welcome.size
+  && design.layers.length === welcome.layers.length
+  && design.layers.every((layer, index) => layer.text === welcome.layers[index].text)
+  && JSON.stringify(design.colors) === JSON.stringify(welcome.colors));
+
+const TOTAL = 16;
 console.log(pass === TOTAL ? 'ALL PASS' : 'FAILED ' + (TOTAL - pass));
 process.exit(pass === TOTAL ? 0 : 1);

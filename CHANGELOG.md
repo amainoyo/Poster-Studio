@@ -6,6 +6,21 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 English | [中文](#中文)
 
+## [1.3.6] - 2026-12-21
+
+### Changed
+
+- **`engines.dsh` now states the supported DSH range: `>=0.2.3-alpha.4 <0.4.0-0`.**
+  The client has taken React 19 from the Host's shared browser module table
+  since 1.3.4, and that table (`@deepseek-ai/dsh-client-ui-react`, providing
+  `react` / `react/jsx-runtime` / `react-dom` / `react-dom/client`) ships with
+  the Host since DSH 0.2.3-alpha.4 — it already carried React 19.3.1 then. A
+  Host without the table cannot load the panel, so the manifest now refuses
+  0.2.0–0.2.3-alpha.3 instead of failing later with a broken panel. The upper
+  bound keeps 0.4.x out until it is adapted.
+- The README documents the compatibility of every release line: 1.3.6 and
+  1.3.4–1.3.5 need DSH 0.2.3-alpha.4 or newer, while 1.3.3 and earlier keep
+  working on DSH 0.2.0 because they still bundle their own React 18 pair.
 ## [1.3.5] - 2026-12-21
 
 ### Fixed
@@ -107,6 +122,20 @@ English | [中文](#中文)
 
 # 中文
 
+## [1.3.6] - 2026-12-21
+
+### 变更
+
+- **`engines.dsh` 现在写明支持的 DSH 范围：`>=0.2.3-alpha.4 <0.4.0-0`。**
+  自 1.3.4 起客户端从宿主共享浏览器模块表取用 React 19，而该模块表
+  （`@deepseek-ai/dsh-client-ui-react`，提供 `react` / `react/jsx-runtime` /
+  `react-dom` / `react-dom/client`）自 **DSH 0.2.3-alpha.4** 起随宿主提供——
+  当时提供的就已经是 React 19.3.1。没有该模块表的宿主无法加载面板，因此清单现在
+  直接拒绝 0.2.0–0.2.3-alpha.3，而不是等面板坏掉才暴露问题；上界则把尚未适配的
+  0.4.x 挡在外面。
+- README 逐版本线写明兼容性：1.3.6 与 1.3.4–1.3.5 需要 DSH 0.2.3-alpha.4 及以上；
+  1.3.3 及更早版本自带 React 18 渲染对，仍可在 DSH 0.2.0 上使用。
+
 ## [1.3.5] - 2026-12-21
 
 ### 修复
@@ -190,6 +219,7 @@ English | [中文](#中文)
 
 ## [1.0.0] - 2026-11-09
 
+[1.3.6]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.6
 [1.3.5]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.5
 [1.3.4]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.4
 [1.3.3]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.3

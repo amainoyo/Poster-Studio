@@ -1,6 +1,6 @@
 # Poster Studio（海报创作）
 
-**作者 Author**: Oyang · **License**: MIT · **Requires DSH ≥ 0.2.0**
+**作者 Author**: Oyang · **License**: MIT · **Requires DSH ≥ 0.2.3-alpha.4**（实测 0.3.0-rc.3）
 
 [简体中文](#简体中文) · [English](#english)
 
@@ -17,6 +17,26 @@
   <img src="https://github.com/amainoyo/Poster-Studio/releases/download/v1.3.0/release-4-minimal-dark.png" height="140" title="极简黑白">
   <img src="https://github.com/amainoyo/Poster-Studio/releases/download/v1.3.0/release-5-launch-wide.png" height="140" title="发布会横幅">
 </p>
+
+### 版本适配 / Version compatibility
+
+| 本插件版本 | DSH 要求（`engines.dsh`） | 说明 |
+|---|---|---|
+| **1.3.6+** | `>=0.2.3-alpha.4 <0.4.0-0` | 客户端从宿主共享浏览器模块表取用 React 19；宿主侧对 `connection.requestRejection` 做能力探测 |
+| 1.3.4 – 1.3.5 | `>=0.2.3-alpha.4 <0.4.0-0` | React 19 迁移、面板根自愈、重置语义统一、旧版 Host 兼容、图层字段缺失不再整调用失败 |
+| ≤ 1.3.3 | `>=0.2.0` | 客户端自带 React 18 UMD 渲染对，任意宿主版本均可用 |
+
+- **1.3.4 起，客户端不再自带 React 副本**，改为通过宿主模块表 `require('react')` /
+  `require('react-dom/client')` 取用宿主那一份 React 19.3.1。该模块表自
+  **DSH 0.2.3-alpha.4** 起提供（`@deepseek-ai/dsh-client-ui-react`，随宿主提供
+  `react` / `react/jsx-runtime` / `react-dom` / `react-dom/client`）。宿主缺少该
+  模块表时面板无法加载，请改用 1.3.3 或更早版本。
+- **1.3.4 起，宿主侧路由对 `connection.requestRejection` 做能力探测**：该 API 只
+  存在于较新的 Harness 版本，旧版 Host 上路由自行应答——面板按钮与预览轮询均正常。
+- **上界 0.4.0**：DSH 0.4.x 尚未适配。`engines.dsh` 一旦声明就由它单独裁决，宿主
+  版本不在范围内时插件拒绝加载并报 `incompatible-version`；届时只需放宽本行范围。
+- 已在 **DSH 0.3.0-rc.3** 上实测：面板加载、标题栏尺寸/全屏/关闭可用、
+  `poster_design` / `poster_preview` / `poster_export` 三个工具正常。
 
 ---
 
@@ -81,7 +101,7 @@ npm run build        # 产物 client.js 不入库；改过模板/资源必须重
 ```
 index.js                Host：poster_design / poster_export 工具、/poster-studio/* 路由、spec/版本/配色持久化
 src/client.template.js  Client 完整源码（工作台 UI、三层画布着色器渲染器）
-build.cjs               构建：内联字体 base64、二维码库、内置预设、vendored React UMD 对
+build.cjs               构建：内联字体 base64、二维码库、内置预设（React 运行时由宿主模块表提供，不再内联）
 assets/                 内联字体（DM Sans / Montserrat，SIL OFL，见 NOTICE）
 presets/                内置预设（路由不可达时的面板兜底；格式=导出模板格式）
 scripts/                测试脚本（host-api-smoke.mjs 冒烟 / patch-semantics.test.mjs 语义单测）
@@ -91,7 +111,9 @@ locale/                 插件界面词条（管理页摘要取 meta.description
 ### 实现要点（改动前必读）
 
 - 渲染为三层画布：WebGL2 着色器 → 背景图 2D 叠加层 → 文字 2D 层（同一画布不能同时取 WebGL 与 2D 上下文）；预览 / 导出 PNG / 导出全部尺寸 / AI 变体 / 版本缩略图共用同一合成管线
-- 自带 React 18 UMD 渲染对（宿主 React 版本漂移免疫）；宿主挂载入口全部 hook-free class 壳 + 多槽位租约
+- React 19 由宿主共享浏览器模块表提供（`require('react')` / `require('react-dom/client')`），插件不再自带副本——自带副本会让宿主调和器以 "Minified React error #525" 拒绝外来元素；宿主挂载入口全部 hook-free class 壳 + 多槽位租约
+- 宿主侧调用 `connection.requestRejection` 前必须做能力探测：该 API 只存在于较新的 Harness 版本，旧版 Host 上没有它
+- 归一化图层时每个字段都要有具体兜底值：兜底值本身可能是 `undefined`，而工具结果只接受无损序列化的 JSON
 - 路由必须经 `ctx.inject(['connection','webServer'], …)` 延迟挂载（服务未就绪时一次性读取会静默跳过注册）
 - Electron 中 `window.prompt/alert/confirm` 是 no-op，一律面板内自绘对话框
 - 主题变量必须带暗色兜底：`var(--dsw-alias-label-primary, #e8e8ee)`（部分 token 运行时缺失）
@@ -105,6 +127,29 @@ locale/                 插件界面词条（管理页摘要取 meta.description
 ## English
 
 A poster-design plugin for [DeepSeek Harness](https://deepseek.com) desktop: a floating studio panel (draggable, resizable, never in the way) with the official-site animated shader backdrop and CN/EN typography — every design element is editable visually, **or driven in plain language from any chat session**.
+
+### Version compatibility
+
+| Plugin version | DSH requirement (`engines.dsh`) | Notes |
+|---|---|---|
+| **1.3.6+** | `>=0.2.3-alpha.4 <0.4.0-0` | The client takes React 19 from the Host's shared browser module table; the Host side capability-detects `connection.requestRejection` |
+| 1.3.4 – 1.3.5 | `>=0.2.3-alpha.4 <0.4.0-0` | React 19 migration, panel-root self-heal, unified reset semantics, older-Host support, and no more whole-call failure on a sparse layer |
+| ≤ 1.3.3 | `>=0.2.0` | The client bundles its own React 18 UMD pair and works on any Host version |
+
+- **Since 1.3.4 the client ships no React copy of its own.** It takes the Host's
+  React 19.3.1 through the shared browser module table
+  (`require('react')` / `require('react-dom/client')`). That table ships with the
+  Host since **DSH 0.2.3-alpha.4** (`@deepseek-ai/dsh-client-ui-react`, providing
+  `react` / `react/jsx-runtime` / `react-dom` / `react-dom/client`). On an older
+  Host the panel cannot load — stay on 1.3.3 or earlier.
+- **Since 1.3.4 the Host routes capability-detect `connection.requestRejection`.**
+  That API exists only on newer Harness releases; on an older Host the route
+  answers on its own, and the panel's buttons and preview poll both work.
+- **Upper bound 0.4.0**: DSH 0.4.x is not adapted yet. Once `engines.dsh` is
+  declared it alone decides, so an out-of-range Host refuses to load the
+  plugin with `incompatible-version`; widening this one range is all it takes.
+- Verified on **DSH 0.3.0-rc.3**: the panel loads, its size / fullscreen / close
+  controls respond, and `poster_design`, `poster_preview` and `poster_export` all work.
 
 ### Highlights
 

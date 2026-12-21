@@ -26,6 +26,12 @@ English | [中文](#中文)
 
 ### Fixed
 
+- **Compatibility with Hosts that do not expose `connection.requestRejection`.**
+  Every studio route asks the Host whether a request must be refused before it
+  answers. That API only exists on newer Harness releases; on an older Host
+  the route answers on its own. The panel then works on DSH 0.3.0-rc.3 again:
+  its size, fullscreen and close buttons respond and the preview poll
+  returns.
 - **An agent's `reset` and the panel's reset button now land on the same
   design.** The Host's default follows the bundled welcome preset, so the
   reset design carries the same headline, supporting line, credit, sizes and
@@ -100,8 +106,10 @@ English | [中文](#中文)
   但根已经没了」的状态——标题栏的尺寸、全屏、关闭按钮会全部失灵，直到重新
   打开面板才恢复。
 
-### 修复
-
+- **兼容没有 `connection.requestRejection` 的旧版 Host。** 每个工作室路由都会先问
+  Host 这个请求要不要拒绝；该 API 只存在于较新的 Harness 版本，旧版 Host 上路由
+  自行应答。修复后本面板在 DSH 0.3.0-rc.3 上恢复正常：标题栏的尺寸、全屏、关闭
+  按钮可点，预览轮询正常回传。
 - **Agent 的 `reset` 与面板的重置按钮现在落在同一份设计上。** 宿主侧的默认
   设计跟随内置欢迎预设，因此重置得到的标题、副标题、落款、字号与配色与面板
   重置完全一致。

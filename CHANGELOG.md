@@ -6,6 +6,23 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 English | [中文](#中文)
 
+## [1.3.5] - 2026-12-21
+
+### Fixed
+
+- **A layer patch no longer fails the whole tool call.** A design saved by an
+  older studio can lack a layer field — the 2027 poster carried no
+  `lineHeight` on its subtitle and footer. Normalising such a layer wrote
+  the missing field as an `undefined` property, and the Harness refuses any
+  tool result that is not losslessly serialisable: `poster_design` answered
+  with "value is not lossless JSON" while the design itself had been applied.
+  Every layer field now falls back to a concrete default, and the agent
+  summary drops undefined properties on the way out.
+
+### Added
+
+- `scripts/patch-semantics.test.mjs` covers the sparse layer case (18 checks).
+
 ## [1.3.4] - 2026-12-21
 
 ### Changed
@@ -90,6 +107,20 @@ English | [中文](#中文)
 
 # 中文
 
+## [1.3.5] - 2026-12-21
+
+### 修复
+
+- **图层补丁不再让整次工具调用失败。** 旧版工作室保存的设计可能缺某个图层字段
+  ——2027 海报的副标题与页脚就没有 `lineHeight`。归一化这样的图层时，缺失的字段
+  被写成 `undefined` 属性，而 Harness 拒绝任何非无损序列化的工具结果：
+  `poster_design` 会以 "value is not lossless JSON" 报错，尽管设计其实已经生效。
+  现在每个图层字段都有具体的兜底值，Agent 摘要也会在返回前剔除 undefined 属性。
+
+### 新增
+
+- `scripts/patch-semantics.test.mjs` 覆盖字段缺失的图层用例（共 18 条）。
+
 ## [1.3.4] - 2026-12-21
 
 ### 变更
@@ -159,6 +190,7 @@ English | [中文](#中文)
 
 ## [1.0.0] - 2026-11-09
 
+[1.3.5]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.5
 [1.3.4]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.4
 [1.3.3]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.3
 [1.3.2]: https://github.com/amainoyo/Poster-Studio/releases/tag/v1.3.2

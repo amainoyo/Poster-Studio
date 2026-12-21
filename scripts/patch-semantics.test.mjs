@@ -64,6 +64,23 @@ const r11 = applyPatch(base, { layers: [{ id: 'title', italic: 'true', flipH: 'f
 const t11 = r11.layers.find((l) => l.id === 'title');
 check('stringified layer booleans are coerced', t11.italic === true && t11.flipH === false);
 
+// A design saved by an older studio can lack a layer field (the 2027 poster
+// had no lineHeight on its subtitle and footer). The patch must not carry
+// that gap forward as an `undefined` property: the Harness rejects any tool
+// result that is not losslessly serialisable, and one undefined field fails
+// the whole call.
+const sparse = {
+  ...base,
+  layers: [
+    { id: 'title', kind: 'text', text: 'A', size: 100, weight: 400, align: 'center', x: 0.5, y: 0.1, color: '#ffffff' },
+    { id: 'subtitle', kind: 'text', text: 'B', size: 30, weight: 400, align: 'center', x: 0.5, y: 0.9, color: '#ffffff' },
+  ],
+};
+const r12 = applyPatch(sparse, { layers: [{ id: 'subtitle', size: 34 }] });
+const t12 = r12.layers.find((l) => l.id === 'subtitle');
+check('a sparse layer gains a defined line height', typeof t12.lineHeight === 'number');
+check('no layer keeps an undefined field', r12.layers.every((layer) => Object.values(layer).every((v) => v !== undefined)));
+
 // The Host's `reset` and the panel's reset button must land on the same
 // design, so the Host default follows the bundled welcome preset.
 const welcome = JSON.parse(readFileSync(new URL('../presets/welcome.json', import.meta.url), 'utf8'));
@@ -74,6 +91,6 @@ check('the default design matches the welcome preset',
   && design.layers.every((layer, index) => layer.text === welcome.layers[index].text)
   && JSON.stringify(design.colors) === JSON.stringify(welcome.colors));
 
-const TOTAL = 16;
+const TOTAL = 18;
 console.log(pass === TOTAL ? 'ALL PASS' : 'FAILED ' + (TOTAL - pass));
 process.exit(pass === TOTAL ? 0 : 1);

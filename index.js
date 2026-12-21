@@ -248,11 +248,11 @@ function normalizeLayer(value, fallback) {
     id: typeof source.id === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(source.id) ? source.id : fallback.id,
     text: typeof source.text === 'string'
       ? source.text
-      : (typeof source.text === 'number' && Number.isFinite(source.text) ? String(source.text) : fallback.text),
-    size: Math.round(clamp(source.size, 8, 2000, fallback.size)),
+      : (typeof source.text === 'number' && Number.isFinite(source.text) ? String(source.text) : (typeof fallback.text === 'string' ? fallback.text : '')),
+    size: Math.round(clamp(source.size, 8, 2000, typeof fallback.size === 'number' ? fallback.size : 28)),
     weight: weight !== undefined && weight >= 100 && weight <= 900
       ? Math.round(weight)
-      : fallback.weight,
+      : (typeof fallback.weight === 'number' ? fallback.weight : 400),
     italic: toBoolean(source.italic) ?? Boolean(fallback.italic),
     underline: toBoolean(source.underline) ?? Boolean(fallback.underline),
     locked: toBoolean(source.locked) ?? Boolean(fallback.locked),
@@ -264,14 +264,14 @@ function normalizeLayer(value, fallback) {
     font: FONT_KEYS.includes(source.font)
       ? source.font
       : (FONT_KEYS.includes(fallback.font) ? fallback.font : ''),
-    align,
-    x: clamp(source.x, 0, 1, fallback.x),
-    y: clamp(source.y, 0, 1, fallback.y),
+    align: typeof align === 'string' ? align : 'center',
+    x: clamp(source.x, 0, 1, typeof fallback.x === 'number' ? fallback.x : 0.5),
+    y: clamp(source.y, 0, 1, typeof fallback.y === 'number' ? fallback.y : 0.68),
     color: typeof source.color === 'string' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(source.color)
       ? source.color.toLowerCase()
-      : fallback.color,
-    lineHeight: clamp(source.lineHeight, 0.8, 3, fallback.lineHeight),
-    letterSpacing: clamp(source.letterSpacing, -10, 40, fallback.letterSpacing),
+      : (typeof fallback.color === 'string' ? fallback.color : '#ffffff'),
+    lineHeight: clamp(source.lineHeight, 0.8, 3, typeof fallback.lineHeight === 'number' ? fallback.lineHeight : 1.4),
+    letterSpacing: clamp(source.letterSpacing, -10, 40, typeof fallback.letterSpacing === 'number' ? fallback.letterSpacing : 0),
     rotate: clamp(source.rotate, -180, 180, Number(fallback.rotate) || 0),
     flipH: toBoolean(source.flipH) ?? Boolean(fallback.flipH),
     flipV: toBoolean(source.flipV) ?? Boolean(fallback.flipV),
@@ -280,7 +280,7 @@ function normalizeLayer(value, fallback) {
       : (typeof fallback.color2 === 'string' ? fallback.color2 : ''),
     glow: clamp(source.glow, 0, 1, Number(fallback.glow) || 0),
     vertical: toBoolean(source.vertical) ?? Boolean(fallback.vertical),
-    maxWidth: clamp(source.maxWidth, 0.2, 1, fallback.maxWidth),
+    maxWidth: clamp(source.maxWidth, 0.2, 1, typeof fallback.maxWidth === 'number' ? fallback.maxWidth : 0.8),
     kind: source.kind === 'image' || source.kind === 'qr' || source.kind === 'badge'
       ? source.kind
       : (source.kind === 'text' ? 'text' : (fallback.kind === 'image' || fallback.kind === 'qr' || fallback.kind === 'badge' ? fallback.kind : 'text')),
@@ -561,7 +561,27 @@ function summarizeForAgent(value) {
   if (copy.background && typeof copy.background.image === 'string' && copy.background.image.length > 120) {
     copy.background = { ...copy.background, image: redact(copy.background.image) };
   }
-  return copy;
+  // The Harness only accepts losslessly serialisable tool results, and an
+  // `undefined` property is not one of them. A design saved by an older
+  // studio can still carry such a field, so drop them on the way out
+  // instead of failing the whole tool call.
+  return definedOnly(copy);
+}
+
+/**
+ * Copy a value, leaving out every property whose value is `undefined`.
+ * @param {unknown} value - the value to copy.
+ * @returns {unknown} a copy without undefined-valued properties.
+ */
+function definedOnly(value) {
+  if (Array.isArray(value)) return value.map((item) => definedOnly(item));
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (item === undefined) continue;
+    out[key] = definedOnly(item);
+  }
+  return out;
 }
 
 /**

@@ -726,13 +726,26 @@ export function apply(ctx, config = {}) {
   const connection = child.connection;
   const webServer = child.webServer;
 
+  /**
+   * Ask the Host to reject this request when it must not be served.
+   * `connection.requestRejection` only exists on newer Harness releases, so
+   * the call is guarded: on an older Host the route answers on its own.
+   * @param {import('node:http').IncomingMessage} req - the request.
+   * @returns {number | undefined} a status code when the Host refuses it.
+   */
+  const rejectionFor = (req) => {
+    const ask = connection && connection.requestRejection;
+    if (typeof ask !== 'function') return undefined;
+    return ask.call(connection, req);
+  };
+
   child.effect(() => {
     if (!webServer) return undefined;
     const disposeSpec = webServer.register({
       kind: 'exact',
       path: '/poster-studio/spec',
       handler: async (req, res) => {
-        const rejection = connection?.requestRejection(req);
+        const rejection = rejectionFor(req);
         if (rejection !== undefined) {
           res.statusCode = rejection;
           res.end();
@@ -768,7 +781,7 @@ export function apply(ctx, config = {}) {
       kind: 'exact',
       path: '/poster-studio/export',
       handler: async (req, res) => {
-        const rejection = connection?.requestRejection(req);
+        const rejection = rejectionFor(req);
         if (rejection !== undefined) {
           res.statusCode = rejection;
           res.end();
@@ -820,7 +833,7 @@ export function apply(ctx, config = {}) {
       kind: 'exact',
       path: '/poster-studio/exports',
       handler: async (req, res) => {
-        const rejection = connection?.requestRejection(req);
+        const rejection = rejectionFor(req);
         if (rejection !== undefined) {
           res.statusCode = rejection;
           res.end();
@@ -903,7 +916,7 @@ export function apply(ctx, config = {}) {
       kind: 'exact',
       path: '/poster-studio/preview-tick',
       handler: async (req, res) => {
-        const rejection = connection?.requestRejection(req);
+        const rejection = rejectionFor(req);
         if (rejection !== undefined) {
           res.statusCode = rejection;
           res.end();
@@ -917,7 +930,7 @@ export function apply(ctx, config = {}) {
       kind: 'exact',
       path: '/poster-studio/preview',
       handler: async (req, res) => {
-        const rejection = connection?.requestRejection(req);
+        const rejection = rejectionFor(req);
         if (rejection !== undefined) {
           res.statusCode = rejection;
           res.end();
@@ -948,7 +961,7 @@ export function apply(ctx, config = {}) {
       kind: 'exact',
       path: '/poster-studio/versions',
       handler: async (req, res) => {
-        const rejection = connection?.requestRejection(req);
+        const rejection = rejectionFor(req);
         if (rejection !== undefined) {
           res.statusCode = rejection;
           res.end();
@@ -1000,7 +1013,7 @@ export function apply(ctx, config = {}) {
       kind: 'exact',
       path: '/poster-studio/version',
       handler: async (req, res) => {
-        const rejection = connection?.requestRejection(req);
+        const rejection = rejectionFor(req);
         if (rejection !== undefined) {
           res.statusCode = rejection;
           res.end();
@@ -1042,7 +1055,7 @@ export function apply(ctx, config = {}) {
       kind: 'exact',
       path: '/poster-studio/palettes',
       handler: async (req, res) => {
-        const rejection = connection?.requestRejection(req);
+        const rejection = rejectionFor(req);
         if (rejection !== undefined) {
           res.statusCode = rejection;
           res.end();

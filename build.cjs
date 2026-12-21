@@ -63,18 +63,15 @@ const templates = fs.existsSync(TEMPLATE_DIR)
 const templatesJson = JSON.stringify(templates);
 if (templatesJson.includes('`') || templatesJson.includes('${')) throw new Error('template JSON would break the template literal');
 
-// Vendored React pair (UMD builds): the plugin mounts its own trees to stay
-// immune to host/module React copy drift (React #321).
-const reactUmd = fs.readFileSync(path.join(ROOT, 'node_modules', 'react', 'umd', 'react.production.min.js'), 'utf8');
-const reactDomUmd = fs.readFileSync(path.join(ROOT, 'node_modules', 'react-dom', 'umd', 'react-dom.production.min.js'), 'utf8');
+// React is NOT inlined: the client takes React 19 from the harness browser
+// module table, and a bundled React 18 copy makes every element it creates
+// unrenderable by the host reconciler (React error #525).
 
 const output = template
   .replace('__FONT_FACE_CSS__', '`' + css + '`')
   .replace('__QRCODE_LIB__', () => qrcodeExpr)
   .replace('__FALLBACK_PRESET__', () => presetJson)
-  .replace('__TEMPLATES__', () => templatesJson)
-  .replace('__REACT_UMD__', () => reactUmd)
-  .replace('__REACT_DOM_UMD__', () => reactDomUmd);
+  .replace('__TEMPLATES__', () => templatesJson);
 fs.writeFileSync(OUTPUT, output, 'utf8');
 
 console.log('wrote', OUTPUT, (output.length / 1024).toFixed(1), 'KiB');

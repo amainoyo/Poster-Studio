@@ -54,6 +54,14 @@ const MAX_BODY_BYTES = 16 * 1024 * 1024;
 /** Default headline of the studio. */
 const DEFAULT_TITLE = '一切皆插件';
 
+/**
+ * Default supporting line and credit of the studio. They match the bundled
+ * welcome preset the panel resets to, so an agent's `reset` and the panel's
+ * own reset button land on the very same design.
+ */
+const DEFAULT_SUBTITLE = 'POSTER STUDIO';
+const DEFAULT_FOOTER = 'powered by DeepSeek Harness';
+
 /** Default colours, taken from the official DeepSeek Harness page. */
 const DEFAULT_COLORS = {
   c1: '#000000',
@@ -101,47 +109,56 @@ function defaultSpec(config = {}) {
       {
         id: 'title',
         text: typeof config.title === 'string' ? config.title : DEFAULT_TITLE,
-        size: 96,
-        weight: 500,
+        size: 116,
+        weight: 700,
         align: 'center',
         x: 0.5,
-        y: 0.42,
-        color: '#ffffff',
-        lineHeight: 1.16,
-        letterSpacing: 0,
-        maxWidth: 0.8,
+        y: 0.44,
+        color: '#f4f4f8',
+        lineHeight: 1.25,
+        letterSpacing: 6,
+        maxWidth: 0.86,
+        shadow: 0.35,
       },
       {
         id: 'subtitle',
-        text: typeof config.text === 'string' ? config.text : '',
-        size: 34,
-        weight: 400,
+        text: typeof config.text === 'string' ? config.text : DEFAULT_SUBTITLE,
+        size: 24,
+        weight: 500,
         align: 'center',
         x: 0.5,
         y: 0.56,
-        color: '#ffffffc2',
-        lineHeight: 1.6,
-        letterSpacing: 0,
-        maxWidth: 0.7,
+        color: '#b9b9c4',
+        letterSpacing: 14,
+        maxWidth: 0.9,
       },
       {
         id: 'footer',
-        text: typeof config.footer === 'string' ? config.footer : '',
-        size: 24,
+        text: typeof config.footer === 'string' ? config.footer : DEFAULT_FOOTER,
+        size: 22,
         weight: 400,
         align: 'center',
         x: 0.5,
         y: 0.92,
-        color: '#ffffff8c',
-        lineHeight: 1.4,
-        letterSpacing: 0,
-        maxWidth: 0.8,
+        color: '#8f8f9a',
+        maxWidth: 0.9,
       },
     ],
     colors,
     shader: { ...DEFAULT_SHADER },
     sizeOverrides: {},
   };
+}
+
+/**
+ * The studio's default design: the welcome preset the panel resets to.
+ * Exported so the semantics test can lock the Host's `reset` and the panel's
+ * own reset button to the very same design.
+ * @param {Record<string, unknown>} [config] - optional overrides.
+ * @returns {Record<string, unknown>} the default specification.
+ */
+export function defaultDesign(config = {}) {
+  return defaultSpec(config);
 }
 
 /**

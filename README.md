@@ -86,6 +86,8 @@ npm run build        # 产物 client.js 不入库；改过模板/资源必须重
 
 热更语义（开发时）：**Client 改动**（改模板后重新 build）刷新 DSH 窗口即生效；**Host 改动**（index.js）需重启桌面应用——工具与路由在启动时注册。
 
+维护与发版流程（改完代码该提交到哪、版本号怎么走、怎么发版）见 [MAINTAINING.md](MAINTAINING.md)；日常发布一条命令：`node scripts/release.mjs <版本号> --dry-run`。
+
 ### 运行时数据（`~/.dsh/poster-studio/`）
 
 | 文件 | 内容 |
@@ -104,7 +106,7 @@ src/client.template.js  Client 完整源码（工作台 UI、三层画布着色�
 build.cjs               构建：内联字体 base64、二维码库、内置预设（React 运行时由宿主模块表提供，不再内联）
 assets/                 内联字体（DM Sans / Montserrat，SIL OFL，见 NOTICE）
 presets/                内置预设（路由不可达时的面板兜底；格式=导出模板格式）
-scripts/                测试脚本（host-api-smoke.mjs 冒烟 / patch-semantics.test.mjs 语义单测）
+scripts/                测试与发布脚本（host-api-smoke.mjs 冒烟 / patch-semantics.test.mjs 语义单测 / release.mjs 发版）
 locale/                 插件界面词条（管理页摘要取 meta.description）
 ```
 
@@ -193,7 +195,10 @@ Then `install_bundle <this directory>` in the plugin manager and restart DSH. Du
 ```
 node scripts/host-api-smoke.mjs        # HTTP routes against a throwaway profile — expect ALL PASS
 node scripts/patch-semantics.test.mjs  # layer-patch semantics unit tests
+node scripts/release.mjs 1.3.7 --dry-run  # pre-flight for a release (drop --dry-run to ship)
 ```
+
+Branch policy, version numbering and the full release procedure live in [MAINTAINING.md](MAINTAINING.md).
 
 ### License
 

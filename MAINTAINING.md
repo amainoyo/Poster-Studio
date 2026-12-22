@@ -4,6 +4,8 @@
 >
 > For maintainers: where to commit, how to number releases, how to ship, and how to verify.
 > 日常发布一条命令：`node scripts/release.mjs <版本号> --dry-run` → 再去掉 `--dry-run`。
+>
+> 本项目另有 [AGENTS.md](AGENTS.md)：给接手的 AI 会话自动加载的**速览版**（硬约束 + 验收线 + 发版三步）。人和 AI 都要守同一套规矩，改流程时**两个文件一起改**。
 
 ---
 
@@ -50,10 +52,13 @@ release/1.3.5 ──────────────────────
 cd <仓库根>
 $env:HTTPS_PROXY='http://127.0.0.1:10808'   # 本机直连 GitHub 需要
 
-# 1) 先写代码并提交（feat/fix，见 §5），再改 package.json 的 version + CHANGELOG.md 新增小节
-# 2) 预演（不写不推）
+# 1) 先写代码并提交（feat/fix，见 §5 的"功能改动单独提交"）
+# 2) 备好发布前置文件：自动改 package.json 的 version + 插入 CHANGELOG 骨架（TODO 待填）
+node scripts/release.mjs 1.3.7 --prepare
+# 3) 把 CHANGELOG 的 TODO 换成本次真实变更（不许留 TODO，也不要凭空编）
+# 4) 预演（不写不推，会打 RESULT {json}）
 node scripts/release.mjs 1.3.7 --dry-run
-# 3) 正式发
+# 5) 正式发
 node scripts/release.mjs 1.3.7
 ```
 

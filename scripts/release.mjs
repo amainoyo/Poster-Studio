@@ -32,6 +32,7 @@ const RELEASE_COMMIT_ALLOW = new Set([
   'CHANGELOG.md',
   'README.md',
   'MAINTAINING.md',
+  'AGENTS.md',
   'scripts/release.mjs',
   'scripts/README.md',
 ]);
@@ -45,6 +46,7 @@ for (let i = 2; i < process.argv.length; i += 1) {
   const a = process.argv[i];
   if (a === '--dry-run') opts.dryRun = true;
   else if (a === '--skip-checks') opts.skipChecks = true;
+  else if (a === '--prepare') opts.prepare = true;
   else if (a === '--notes') opts.notes = process.argv[++i] || '';
   else if (!opts.version && !a.startsWith('-')) opts.version = a;
   else fail(`未识别的参数：${a}`);
@@ -70,6 +72,15 @@ function cap(cmd, args, options = {}) {
     throw new Error(`${cmd} ${args.join(' ')} 失败：${err || `退出码 ${r.status}`}`);
   }
   return r.stdout.trim();
+}
+// 不 trim 的捕获：git status --porcelain 每行的前两列是状态位，行首空格有意义
+function capRaw(cmd, args, options = {}) {
+  const r = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', ...options });
+  if (r.status !== 0) {
+    const err = (r.stderr || r.stdout || '').trim();
+    throw new Error(`${cmd} ${args.join(' ')} 失败：${err || `退出码 ${r.status}`}`);
+  }
+  return r.stdout.replace(/\r/g, '');
 }
 // 直通输出执行（构建/测试/打包类）
 function run(cmd, args) {
@@ -155,7 +166,8 @@ const start = lines.findIndex((l) => new RegExp(`^## \\[${opts.version}\\]`).tes
 let notesBody = '';
 if (start === -1) {
   const msg = `CHANGELOG.md 里还没有 ## [${opts.version}] 小节`;
-  if (opts.dryRun) warn(msg);
+  if (opts.prepare) console.log(`  ${msg} —— --prepare 会插入骨架`);
+  else if (opts.dryRun) warn(msg);
   else fail(msg);
 } else {
   const rest = lines.slice(start + 1);
@@ -164,9 +176,52 @@ if (start === -1) {
   console.log(`  CHANGELOG 小节：${lines[start]}（${notesBody.split('\n').filter(Boolean).length} 行）`);
 }
 
+if (opts.prepare) {
+  step('2b. --prepare：把发版前置文件准备好（只写文件，不动 git）');
+  const today = new Date().toLocaleDateString('sv-SE'); // 本机时区的 YYYY-MM-DD
+  const rawPkg = fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8');
+  const bumped = rawPkg.replace(/("version":\s*")\d+\.\d+\.\d+(")/, `$1${opts.version}$2`);
+  if (bumped === rawPkg && !rawPkg.includes(`"version": "${opts.version}"`)) fail('package.json 里没找到可替换的 version 字段');
+  if (bumped !== rawPkg) {
+    fs.writeFileSync(path.join(ROOT, 'package.json'), bumped, 'utf8');
+    console.log(`  package.json version → ${opts.version}`);
+  } else {
+    console.log(`  package.json version 已是 ${opts.version}`);
+  }
+  if (start === -1) {
+    const anchor = lines.findIndex((l) => /^## \[/.test(l));
+    const scaffold = [
+      `## [${opts.version}] - ${today}`,
+      '',
+      '### Added',
+      '',
+      '- TODO：本次新增（没有就删掉本节）',
+      '',
+      '### Changed',
+      '',
+      '- TODO：本次变更（没有就删掉本节）',
+      '',
+      '### Fixed',
+      '',
+      '- TODO：本次修复（没有就删掉本节）',
+      '',
+    ];
+    const out = anchor === -1 ? [...lines, '', ...scaffold] : [...lines.slice(0, anchor), ...scaffold, ...lines.slice(anchor)];
+    fs.writeFileSync(path.join(ROOT, 'CHANGELOG.md'), out.join('\n'), 'utf8');
+    console.log(`  CHANGELOG.md 已插入 ## [${opts.version}] - ${today} 骨架（第 ${anchor === -1 ? out.length : anchor + 1} 行）`);
+  } else {
+    console.log(`  CHANGELOG.md 已有 ## [${opts.version}] 小节，未改动`);
+  }
+  console.log('\n→ 请把 CHANGELOG 里的 TODO 换成本次真实变更，再跑：node scripts/release.mjs ' + opts.version + ' --dry-run\n');
+  process.exit(0);
+}
+
 step('3. 工作区');
-const status = cap(GIT, ['status', '--porcelain']);
-const dirty = status ? status.split('\n').map((l) => l.slice(3).split(' -> ').pop()) : [];
+const status = capRaw(GIT, ['status', '--porcelain']);
+const dirty = status
+  .split('\n')
+  .filter((l) => l.trim())
+  .map((l) => l.slice(3).split(' -> ').pop());
 const unexpected = dirty.filter((f) => !RELEASE_COMMIT_ALLOW.has(f));
 if (unexpected.length) {
   fail(
@@ -197,6 +252,7 @@ if (opts.dryRun) {
   console.log(`  将发布：gh release create ${tag} <tgz> --title ${tag} --target main --notes-file <正文>`);
   if (notesBody) console.log(`\n--- Release 正文预览 ---\n${notesBody}\n`);
   if (soft.length) console.log(`软告警 ${soft.length} 条（见上）`);
+  console.log('RESULT ' + JSON.stringify({ ok: true, mode: 'dry-run', version: opts.version, warnings: soft }));
   console.log('\n✓ dry-run 通过（未做任何写入）\n');
   process.exit(0);
 }
@@ -247,11 +303,13 @@ run(GH, ['release', 'create', tag, tgz, '--title', tag, '--target', 'main', '--n
 
 step('完成');
 console.log(`  ${pkg.name} ${opts.version}  tag ${tag}`);
+let needs = { restart: true, reload: true }; // 比对不出来时保守：两种都提示
 try {
   const changed = cap(GIT, ['diff', '--name-only', `${tag}^`, tag]).split('\n').filter(Boolean);
   const restart = changed.some((f) => NEEDS_RESTART.has(f));
   const reload = changed.some((f) => NEEDS_RELOAD.has(f) || f.startsWith('presets/') || f.startsWith('templates/'));
-  const files = changed.filter((f) => !['CHANGELOG.md', 'README.md', 'MAINTAINING.md'].includes(f));
+  const files = changed.filter((f) => !['CHANGELOG.md', 'README.md', 'MAINTAINING.md', 'AGENTS.md'].includes(f));
+  needs = { restart, reload };
   console.log(`  本次改动文件：${files.length ? files.join(', ') : '（仅文档）'}`);
   if (restart) console.log('  装好后请【重启桌面端 DSH】（Host 工具与路由在启动时注册）');
   if (reload) console.log('  面板/导出侧再按一次 Ctrl+Shift+R');
@@ -259,4 +317,5 @@ try {
 } catch {
   console.log('  （无法比对改动文件，按老规矩：拿不准就重启 + 刷新）');
 }
+console.log('RESULT ' + JSON.stringify({ ok: true, mode: 'release', version: opts.version, tag, tgz: tgzName, notesFile, ...needs }));
 console.log('');

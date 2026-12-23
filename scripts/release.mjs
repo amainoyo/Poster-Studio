@@ -42,6 +42,23 @@ const RELEASE_COMMIT_ALLOW = new Set([
 const NEEDS_RESTART = new Set(['index.js', 'cordis.patch.yml', 'package.json', 'locale/en.json', 'locale/zh.json']);
 // 改了这些 → 面板刷新（Ctrl+Shift+R）即可
 const NEEDS_RELOAD = new Set(['src/client.template.js', 'build.cjs', 'presets/welcome.json', 'assets/qrcode.min.js']);
+/**
+ * package.json 在这个流程里经常只是被 --prepare 改了 version。
+ * 只有 version 变化不影响启动时注册的 Host 工具与路由，因此不该报「要重启」；
+ * engines.dsh 等其它字段变了才算真改动。比对不出来时按真改动处理（保守提示）。
+ * @param {string} ref - 要检查的提交（与其父提交比对）。
+ * @returns {boolean} 该提交对 package.json 的改动是否只有 version 行。
+ */
+function packageJsonVersionOnly(ref) {
+  try {
+    const body = cap(GIT, ['diff', `${ref}^`, ref, '--', 'package.json'])
+      .split('\n')
+      .filter((l) => /^[+-][^+-]/.test(l));
+    return body.length > 0 && body.every((l) => /"version"\s*:/.test(l));
+  } catch {
+    return false;
+  }
+}
 
 const opts = { version: '', notes: '', dryRun: false, skipChecks: false, prepare: false, resume: false };
 for (let i = 2; i < process.argv.length; i += 1) {
@@ -317,14 +334,13 @@ if (opts.resume) {
 }
 
 step('6. 打包');
-const packed = spawnSync(NPM, ['pack', '--pack-destination', 'temp'], {
-  cwd: ROOT,
-  encoding: 'utf8',
-  // Windows 上 npm 是 npm.cmd：Node 打了 spawn 安全补丁之后（18.20 / 20.12 / 22+），
-  // 不带 shell 直接 spawn .cmd 会被拒 —— status 为 null、stdout/stderr 全空，
-  // 于是报错信息一片空白，看着像"npm 挂了"。必须走 shell。
-  shell: process.platform === 'win32',
-});
+// Windows 上 npm 是 npm.cmd：Node 的 spawn 安全补丁之后（18.20 / 20.12 / 22+）
+// 不带 shell 直接 spawn .cmd 会被拒 —— status 为 null、stdout/stderr 全空，
+// 于是报错信息一片空白，看着像 npm 自己挂了。走 shell 时把整条命令拼成
+// 一个字符串：shell:true 配 args 只拼接不转义，会触发 DEP0190 警告。
+const packed = process.platform === 'win32'
+  ? spawnSync(`${NPM} pack --pack-destination "temp"`, { cwd: ROOT, encoding: 'utf8', shell: true })
+  : spawnSync(NPM, ['pack', '--pack-destination', 'temp'], { cwd: ROOT, encoding: 'utf8' });
 if (packed.status !== 0) {
   fail(`npm pack 失败：${(packed.stderr || packed.stdout || '').trim() || packed.error?.message || `退出码 ${packed.status}`}`);
 }
@@ -360,11 +376,12 @@ console.log(`  ${pkg.name} ${opts.version}  tag ${tag}`);
 let needs = { restart: true, reload: true }; // 比对不出来时保守：两种都提示
 try {
   const changed = cap(GIT, ['diff', '--name-only', `${tag}^`, tag]).split('\n').filter(Boolean);
-  const restart = changed.some((f) => NEEDS_RESTART.has(f));
+  const versionOnly = packageJsonVersionOnly(tag);
+  const restart = changed.some((f) => NEEDS_RESTART.has(f) && !(f === 'package.json' && versionOnly));
   const reload = changed.some((f) => NEEDS_RELOAD.has(f) || f.startsWith('presets/') || f.startsWith('templates/'));
   const files = changed.filter((f) => !['CHANGELOG.md', 'README.md', 'MAINTAINING.md', 'AGENTS.md'].includes(f));
   needs = { restart, reload };
-  console.log(`  本次改动文件：${files.length ? files.join(', ') : '（仅文档）'}`);
+  console.log(`  本次改动文件：${files.length ? files.join(', ') : '（仅文档）'}${versionOnly ? '（package.json 只动了 version）' : ''}`);
   if (restart) console.log('  装好后请【重启桌面端 DSH】（Host 工具与路由在启动时注册）');
   if (reload) console.log('  面板/导出侧再按一次 Ctrl+Shift+R');
   if (!restart && !reload) console.log('  本次只有文档改动，无需重装');

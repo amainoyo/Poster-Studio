@@ -60,11 +60,15 @@ node scripts/release.mjs 1.3.7 --prepare
 node scripts/release.mjs 1.3.7 --dry-run
 # 5) 正式发
 node scripts/release.mjs 1.3.7
+# 6) 只有第 6/7 步挂了（main 与 tag 已推、Release 没建成）时才用：跳过提交与推送，只补 npm pack + gh release
+node scripts/release.mjs 1.3.7 --resume
 ```
 
-脚本依次做：同步远端 → 校验（分支/ahead-behind、版本号格式与递增、tag 未占用、`engines.dsh` 合法、CHANGELOG 有该小节、工作区只含发布文件）→ `node build.cjs` + `node --check` + 两个回归脚本 → `chore: release <版本>` 提交 → 附注 tag → 推 `main` 与 tag → `npm pack` 到 `temp/` → `gh release create`（正文默认取 CHANGELOG 该版本小节 + Full Changelog 链接）→ 打印装完后该重启还是该刷新。
+脚本依次做：同步远端 → 校验（分支/ahead-behind、版本号格式与递增、tag 未占用、`engines.dsh` 合法、CHANGELOG 有该小节、工作区只含发布文件）→ `node build.cjs` + `node --check` + 两个回归脚本 → `chore: release <版本>` 提交 → 附注 tag → 推 `main` 与 tag → `npm pack` 到 `temp/` → `gh release create`（正文默认取 CHANGELOG 该版本小节 + Full Changelog 链接）→ 打印装完后该重启还是该刷新。**中途失败就修脚本重跑**：提交与推送幂等（已推的会跳过），tag 已存在时用 `--resume` 从第 6 步续跑。
 
-选项：`--notes <文件>` 自带正文；`--dry-run` 只检查；`--skip-checks` 跳过构建与回归（不建议）。
+选项：`--notes <文件>` 自带正文；`--dry-run` 只检查；`--skip-checks` 跳过构建与回归（不建议）；`--prepare` 只写前置文件；`--resume` 从打包步续跑。
+
+> 生效判定有个细节：release 提交里 `package.json` **只动 version** 时不算 Host 改动，提示只会是「面板刷新」；只有 `engines.dsh` 等字段变了才提示重启。
 
 ### 2.2 手工等价步骤（脚本不可用时）
 

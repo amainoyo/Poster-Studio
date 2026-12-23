@@ -54,7 +54,9 @@ node scripts/release.mjs 1.3.7 --prepare    # 自动改 package.json version + �
 # 2) 把 CHANGELOG 里的 TODO 换成本次真实变更（不许留 TODO、不要凭空编内容）
 node scripts/release.mjs 1.3.7 --dry-run    # 预演，看清计划与告警
 node scripts/release.mjs 1.3.7              # 提交+tag+推送+npm pack+gh release
+# 只有 main/tag 已推、Release 没建成时：跳过前 5 步，只补打包与 gh release
+node scripts/release.mjs 1.3.7 --resume
 ```
 
-脚本自带全部校验（版本号必须三段且递增、tag 未占用、`engines.dsh` 合法、CHANGELOG 有该小节、工作区只含发布文件、构建与回归全过），末尾会打一行 `RESULT {json}` 与「该重启还是刷新」。
+脚本自带全部校验（版本号必须三段且递增、tag 未占用、`engines.dsh` 合法、CHANGELOG 有该小节、工作区只含发布文件、构建与回归全过），末尾会打一行 `RESULT {json}` 与「该重启还是刷新」。**发到一半挂了别慌**：提交与推送是幂等的，tag 已存在就改用 `--resume`，别去删 tag。
 版本号规则、老线热修、`1.3.4+1` 这种 build metadata 约定 → 见 [MAINTAINING.md](MAINTAINING.md) §0–§1、§5。

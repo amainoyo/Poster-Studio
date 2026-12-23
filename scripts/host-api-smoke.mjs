@@ -1,6 +1,6 @@
 /* Host-side smoke test for the poster-studio HTTP routes. */
 import http from 'node:http';
-import { mkdtempSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, existsSync, readdirSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -198,6 +198,24 @@ const del = async (path) => {
   check('POST /preview stores png', sent.status === 200 && sentBody && sentBody.ok === true, String(sent.status));
   const saved = existsSync(join(root, 'preview.png'));
   check('preview.png written', saved);
+}
+
+// 8. font contract: the tool schema filters, so a font the client offers but the
+//    host does not list is silently dropped by normalizeLayer (the layer loses its
+//    face with no error anywhere). Both sides are edited by hand, so assert it.
+{
+  const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8');
+  const block = client.slice(client.indexOf('const FONT_OPTIONS = {'));
+  const clientFonts = [...block.slice(0, block.indexOf('\n    };')).matchAll(/^\s{6}'([a-z0-9-]+)':\s*\{/gm)].map((m) => m[1]);
+  const host = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
+  const line = host.match(/const FONT_KEYS = \[([^\]]*)\]/)[1];
+  const hostFonts = [...line.matchAll(/'([^']*)'/g)].map((m) => m[1]).filter(Boolean);
+  const missing = clientFonts.filter((key) => !hostFonts.includes(key));
+  const unknown = hostFonts.filter((key) => !clientFonts.includes(key));
+  check('FONT_KEYS covers every client font', missing.length === 0 && unknown.length === 0,
+    `${clientFonts.length} client / ${hostFonts.length} host`
+    + (missing.length ? ` missing:${missing.join(',')}` : '')
+    + (unknown.length ? ` unknown:${unknown.join(',')}` : ''));
 }
 
 server.close();

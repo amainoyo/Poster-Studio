@@ -100,8 +100,23 @@ window.__ModuleLoader__.load({
       'noto-serif-sc': { css: '"Noto Serif SC"', label: '思源宋体', url: 'https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@200..900&display=swap' },
       'zcool-xiaowei': { css: '"ZCOOL XiaoWei"', label: '站酷小薇', url: 'https://fonts.loli.net/css2?family=ZCOOL+XiaoWei&display=swap' },
       'zcool-huangyou': { css: '"ZCOOL QingKe HuangYou"', label: '站酷黄油', url: 'https://fonts.loli.net/css2?family=ZCOOL+QingKe+HuangYou&display=swap' },
+      'zcool-kuaile': { css: '"ZCOOL KuaiLe"', label: '站酷快乐（圆体）', url: 'https://fonts.loli.net/css2?family=ZCOOL+KuaiLe&display=swap' },
       'ma-shan-zheng': { css: '"Ma Shan Zheng"', label: '毛笔楷书', url: 'https://fonts.loli.net/css2?family=Ma+Shan+Zheng&display=swap' },
+      'zhi-mang-xing': { css: '"Zhi Mang Xing"', label: '志莽行书（行书）', url: 'https://fonts.loli.net/css2?family=Zhi+Mang+Xing&display=swap' },
+      'liu-jian-mao-cao': { css: '"Liu Jian Mao Cao"', label: '柳建毛草（草书）', url: 'https://fonts.loli.net/css2?family=Liu+Jian+Mao+Cao&display=swap' },
+      'long-cang': { css: '"Long Cang"', label: '龙藏（手写）', url: 'https://fonts.loli.net/css2?family=Long+Cang&display=swap' },
+      // Not a Google Font: the author publishes it as an npm webfont, and its
+      // stylesheet is 290+ unicode-range chunks, so only the needed slices download.
+      'lxgw-wenkai': { css: '"LXGW WenKai"', label: '霞鹜文楷（行楷）', url: 'https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont/style.css' },
       'playfair': { css: '"Playfair Display"', label: 'Playfair 衬线', url: 'https://fonts.loli.net/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap' },
+      // Faces that come from the machine instead of the network: nothing to
+      // download, and no licence question to answer. They cannot be assumed to
+      // exist though — the picker disables the ones this machine lacks (see
+      // localFontAvailable) rather than quietly drawing them in 宋体.
+      'kai-ti': { css: '"KaiTi", "楷体", "Kaiti SC", "STKaiti"', label: '楷体', local: true },
+      'li-shu': { css: '"STLiti", "华文隶书", "LiSu", "隶书"', label: '隶书', local: true },
+      'xing-kai': { css: '"STXingkai", "华文行楷"', label: '行楷', local: true },
+      'hu-po': { css: '"STHuPo", "华文琥珀"', label: '琥珀', local: true },
     };
 
     /** Stylesheet links of the online fonts, keyed by font id. */
@@ -133,6 +148,15 @@ window.__ModuleLoader__.load({
       const target = onlineFontTarget(layer);
       if (!target) return null;
       const option = target.option;
+      if (!option.url) {
+        // A local face has no stylesheet to fetch: asking for the glyphs is enough
+        // to bind the installed family, and a machine without it just resolves the
+        // fallback chain written into option.css.
+        if (!layer.text) return null;
+        const localSpec = `${layer.italic ? 'italic ' : ''}${layer.weight} ${layer.size}px ${option.css}`;
+        return Promise.resolve(document.fonts.load(localSpec, String(layer.text)))
+          .then(() => undefined, () => undefined);
+      }
       let entry = onlineFontLinks.get(target.key);
       if (!entry) {
         entry = { ready: false, waiters: new Set() };
@@ -173,6 +197,77 @@ window.__ModuleLoader__.load({
         }));
       }
       return Promise.all(waits).then(() => undefined);
+    }
+
+    /** Availability of the machine's own faces, keyed by candidate family. */
+    const localFontCache = new Map();
+
+    /**
+     * Does this machine actually have one local face? document.fonts.check() is
+     * no use here — it answers for whatever the chain finally resolved — so
+     * rasterize instead. Measuring width does not work for Chinese: a Chinese
+     * glyph is one em wide in every face there is, so an installed family and a
+     * missing one measure identical. Ink does differ, so compare pixels — a
+     * missing family rasterizes exactly like its fallback, an installed one does
+     * not. Two fallbacks are probed because the machine's default serif may
+     * itself be the family in question.
+     * @param {Record<string, any>} option - the font option.
+     * @returns {boolean} whether the first candidate family is installed.
+     */
+    function localFontAvailable(option) {
+      const first = option.css.split(',')[0].trim().replace(/^"|"$/g, '');
+      const cached = localFontCache.get(first);
+      if (cached !== undefined) return cached;
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const ink = (family) => {
+        ctx.clearRect(0, 0, 64, 64);
+        ctx.textBaseline = 'top';
+        ctx.font = `44px ${family}`;
+        // 永 carries strokes in every direction, so any face difference shows up.
+        ctx.fillText('永', 6, 6);
+        return canvas.toDataURL();
+      };
+      const available =
+        ink(`"${first}", serif`) !== ink('serif')
+        || ink(`"${first}", monospace`) !== ink('monospace');
+      localFontCache.set(first, available);
+      return available;
+    }
+
+    /**
+     * The option nodes of a font picker. Grouped, because the list is now long
+     * enough to scan rather than read; the machine's own faces that are missing
+     * are disabled rather than offered, since choosing one would silently fall
+     * back to another family and read as a broken font.
+     * @returns {object[]} the option and group nodes.
+     */
+    function fontSelectOptions() {
+      const entries = Object.entries(FONT_OPTIONS);
+      const group = (key, list) => h('optgroup', { key, label: store.translate(key) },
+        list.map(([fontKey, option]) => {
+          const ready = !option.local || localFontAvailable(option);
+          return h('option', { key: fontKey, value: fontKey, disabled: !ready },
+            option.local ? `${option.label}（${ready ? '本机' : '未安装'}）` : option.label);
+        }));
+      return [
+        h('option', { key: '', value: '' }, store.translate('fontDefault')),
+        group('fontsOnline', entries.filter(([, option]) => !option.local)),
+        group('fontsLocal', entries.filter(([, option]) => option.local)),
+      ];
+    }
+
+    /**
+     * The face a font picker should draw its own label in, so a layer row previews
+     * the type it will actually render instead of always reading in the UI font.
+     * @param {string} value - the layer's font id.
+     * @returns {string} a CSS font-family list.
+     */
+    function fontPreview(value) {
+      const option = FONT_OPTIONS[value];
+      return option ? `${option.css}, ${FONT_STACK}` : FONT_STACK;
     }
 
     // ---------------------------------------------------------------------
@@ -426,6 +521,8 @@ void main(){
         weight: 'Weight',
         font: 'Font',
         fontDefault: 'Default',
+        fontsOnline: 'Web fonts',
+        fontsLocal: 'Installed here',
         italic: 'Italic',
         underline: 'Underline',
         letterSpacing: 'Spacing',
@@ -546,6 +643,8 @@ void main(){
         weight: '字重',
         font: '字体',
         fontDefault: '默认（官方）',
+        fontsOnline: '在线字体',
+        fontsLocal: '本机字体',
         italic: '斜体',
         underline: '下划线',
         letterSpacing: '字距',
@@ -3287,10 +3386,9 @@ void main(){
                 key: 'select',
                 value: layer.font ?? '',
                 onChange: (event) => patchLayer(layer.id, { font: event.target.value }),
-                style: { flex: 1, minWidth: 0, padding: '3px 4px', borderRadius: 6, border: '1px solid var(--dsw-alias-border-l1, #34343c)', background: 'var(--dsw-alias-bg-layer-1, #1f1f25)', color: 'var(--dsw-alias-label-primary, #e8e8ee)', fontSize: 12, outline: 'none' },
+                style: { flex: 1, minWidth: 0, padding: '3px 4px', borderRadius: 6, border: '1px solid var(--dsw-alias-border-l1, #34343c)', background: 'var(--dsw-alias-bg-layer-1, #1f1f25)', color: 'var(--dsw-alias-label-primary, #e8e8ee)', fontSize: 12, outline: 'none', fontFamily: fontPreview(layer.font) },
               }, [
-                h('option', { key: '', value: '' }, store.translate('fontDefault')),
-                ...Object.entries(FONT_OPTIONS).map(([key, option]) => h('option', { key, value: key }, option.label)),
+                ...fontSelectOptions(),
               ]),
               h('span', { key: 'colorLabel', style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #9a9aa6)', flex: '0 0 auto' } }, store.translate('color')),
               h('input', {
@@ -3477,10 +3575,9 @@ void main(){
             key: 'select',
             value: layer.font ?? '',
             onChange: (event) => patchLayer(layer.id, { font: event.target.value }),
-            style: { flex: 1, minWidth: 0, padding: '3px 4px', borderRadius: 6, border: '1px solid var(--dsw-alias-border-l1, #34343c)', background: 'var(--dsw-alias-bg-layer-1, #1f1f25)', color: 'var(--dsw-alias-label-primary, #e8e8ee)', fontSize: 12, outline: 'none' },
+            style: { flex: 1, minWidth: 0, padding: '3px 4px', borderRadius: 6, border: '1px solid var(--dsw-alias-border-l1, #34343c)', background: 'var(--dsw-alias-bg-layer-1, #1f1f25)', color: 'var(--dsw-alias-label-primary, #e8e8ee)', fontSize: 12, outline: 'none', fontFamily: fontPreview(layer.font) },
           }, [
-            h('option', { key: '', value: '' }, store.translate('fontDefault')),
-            ...Object.entries(FONT_OPTIONS).map(([key, option]) => h('option', { key, value: key }, option.label)),
+            ...fontSelectOptions(),
           ]),
           h('span', { key: 'colorLabel', style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #9a9aa6)', flex: '0 0 auto' } }, store.translate('color')),
           h('input', {

@@ -108,7 +108,28 @@ window.__ModuleLoader__.load({
       // Not a Google Font: the author publishes it as an npm webfont, and its
       // stylesheet is 290+ unicode-range chunks, so only the needed slices download.
       'lxgw-wenkai': { css: '"LXGW WenKai"', label: '霞鹜文楷（行楷）', url: 'https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont/style.css' },
-      'playfair': { css: '"Playfair Display"', label: 'Playfair 衬线', url: 'https://fonts.loli.net/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap' },
+      // Latin faces. A Latin-only family ahead of the stack still draws Chinese
+      // text: those glyphs fall through to the system chain behind it, which is
+      // what a poster mixing 中文标题 and an ENGLISH line wants.
+      'playfair': { css: '"Playfair Display"', label: 'Playfair Display（时尚衬线）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap' },
+      'anton': { css: '"Anton"', label: 'Anton（超粗压缩）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Anton&display=swap' },
+      'bebas-neue': { css: '"Bebas Neue"', label: 'Bebas Neue（压缩，仅大写）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Bebas+Neue&display=swap' },
+      'oswald': { css: '"Oswald"', label: 'Oswald（可变压缩）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Oswald:wght@200..700&display=swap' },
+      'archivo-black': { css: '"Archivo Black"', label: 'Archivo Black（厚重无衬线）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Archivo+Black&display=swap' },
+      'alfa-slab': { css: '"Alfa Slab One"', label: 'Alfa Slab One（粗板衬线）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Alfa+Slab+One&display=swap' },
+      // The bundled PosterGrotesk is Montserrat 500 only; this link is what lets
+      // the weight slider travel across that face.
+      'montserrat': { css: '"Montserrat"', label: 'Montserrat（几何 100–900）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Montserrat:wght@100..900&display=swap' },
+      // Poppins is not a variable font on Google Fonts: a wght@100..900 range
+      // request is refused by the CSS2 API, so the weights must be listed out.
+      'poppins': { css: '"Poppins"', label: 'Poppins（圆润几何）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Poppins:wght@100;200;300;400;500;600;700;800;900&display=swap' },
+      'space-grotesk': { css: '"Space Grotesk"', label: 'Space Grotesk（科技感）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Space+Grotesk:wght@300..700&display=swap' },
+      'dm-serif': { css: '"DM Serif Display"', label: 'DM Serif Display（展示衬线）', lang: 'en', url: 'https://fonts.loli.net/css2?family=DM+Serif+Display&display=swap' },
+      'bodoni': { css: '"Bodoni Moda"', label: 'Bodoni Moda（高对比时尚）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Bodoni+Moda:opsz,wght@6..96,400..900&display=swap' },
+      'cormorant': { css: '"Cormorant Garamond"', label: 'Cormorant Garamond（纤细衬线）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Cormorant+Garamond:wght@300..700&display=swap' },
+      'great-vibes': { css: '"Great Vibes"', label: 'Great Vibes（花体）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Great+Vibes&display=swap' },
+      'dancing-script': { css: '"Dancing Script"', label: 'Dancing Script（手写连笔）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Dancing+Script:wght@400..700&display=swap' },
+      'pacifico': { css: '"Pacifico"', label: 'Pacifico（复古手写）', lang: 'en', url: 'https://fonts.loli.net/css2?family=Pacifico&display=swap' },
       // Faces that come from the machine instead of the network: nothing to
       // download, and no licence question to answer. They cannot be assumed to
       // exist though — the picker disables the ones this machine lacks (see
@@ -254,7 +275,8 @@ window.__ModuleLoader__.load({
         }));
       return [
         h('option', { key: '', value: '' }, store.translate('fontDefault')),
-        group('fontsOnline', entries.filter(([, option]) => !option.local)),
+        group('fontsZh', entries.filter(([, option]) => !option.local && option.lang !== 'en')),
+        group('fontsEn', entries.filter(([, option]) => !option.local && option.lang === 'en')),
         group('fontsLocal', entries.filter(([, option]) => option.local)),
       ];
     }
@@ -521,7 +543,8 @@ void main(){
         weight: 'Weight',
         font: 'Font',
         fontDefault: 'Default',
-        fontsOnline: 'Web fonts',
+        fontsZh: 'Chinese',
+        fontsEn: 'Latin',
         fontsLocal: 'Installed here',
         italic: 'Italic',
         underline: 'Underline',
@@ -643,7 +666,8 @@ void main(){
         weight: '字重',
         font: '字体',
         fontDefault: '默认（官方）',
-        fontsOnline: '在线字体',
+        fontsZh: '中文字体',
+        fontsEn: '西文字体',
         fontsLocal: '本机字体',
         italic: '斜体',
         underline: '下划线',

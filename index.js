@@ -216,7 +216,7 @@ function clamp(value, min, max, fallback) {
  * filters, so a key missing here is dropped by normalizeLayer and the layer
  * silently loses its face. scripts/host-api-smoke.mjs asserts the two sets match.
  */
-const FONT_KEYS = ['', 'noto-sans-sc', 'noto-serif-sc', 'zcool-xiaowei', 'zcool-huangyou', 'zcool-kuaile', 'ma-shan-zheng', 'zhi-mang-xing', 'liu-jian-mao-cao', 'long-cang', 'lxgw-wenkai', 'playfair', 'kai-ti', 'li-shu', 'xing-kai', 'hu-po'];
+const FONT_KEYS = ['', 'noto-sans-sc', 'noto-serif-sc', 'zcool-xiaowei', 'zcool-huangyou', 'zcool-kuaile', 'ma-shan-zheng', 'zhi-mang-xing', 'liu-jian-mao-cao', 'long-cang', 'lxgw-wenkai', 'playfair', 'anton', 'bebas-neue', 'oswald', 'archivo-black', 'alfa-slab', 'montserrat', 'poppins', 'space-grotesk', 'dm-serif', 'bodoni', 'cormorant', 'great-vibes', 'dancing-script', 'pacifico', 'kai-ti', 'li-shu', 'xing-kai', 'hu-po'];
 
 /**
  * Fallback used for layers whose id is not one of the three defaults.
@@ -1235,7 +1235,7 @@ export function apply(ctx, config = {}) {
               outline: { type: 'number', required: false, description: 'Text outline strength, 0 to 1.' },
               outlineColor: { type: 'string', required: false, description: 'Outline colour as #rrggbb.' },
               shadow: { type: 'number', required: false, description: 'Text shadow strength, 0 to 1.' },
-              font: { type: 'string', required: false, enum: ['', 'noto-sans-sc', 'noto-serif-sc', 'zcool-xiaowei', 'zcool-huangyou', 'zcool-kuaile', 'ma-shan-zheng', 'zhi-mang-xing', 'liu-jian-mao-cao', 'long-cang', 'lxgw-wenkai', 'playfair', 'kai-ti', 'li-shu', 'xing-kai', 'hu-po'] },
+              font: { type: 'string', required: false, enum: ['', 'noto-sans-sc', 'noto-serif-sc', 'zcool-xiaowei', 'zcool-huangyou', 'zcool-kuaile', 'ma-shan-zheng', 'zhi-mang-xing', 'liu-jian-mao-cao', 'long-cang', 'lxgw-wenkai', 'playfair', 'anton', 'bebas-neue', 'oswald', 'archivo-black', 'alfa-slab', 'montserrat', 'poppins', 'space-grotesk', 'dm-serif', 'bodoni', 'cormorant', 'great-vibes', 'dancing-script', 'pacifico', 'kai-ti', 'li-shu', 'xing-kai', 'hu-po'] },
               src: { type: 'string', required: false, description: 'Image layer source as a data:image/… URL.' },
               value: { type: 'string', required: false, description: 'Badge or QR payload.' },
               textColor: { type: 'string', required: false, description: 'Badge text colour as #rrggbb.' },
@@ -1290,7 +1290,7 @@ export function apply(ctx, config = {}) {
                   outline: { type: 'number', description: 'Text outline strength, 0 to 1.' },
                   outlineColor: { type: 'string', description: 'Outline color as #rrggbb.' },
                   shadow: { type: 'number', description: 'Text shadow strength, 0 to 1.' },
-                  font: { type: 'string', enum: ['', 'noto-sans-sc', 'noto-serif-sc', 'zcool-xiaowei', 'zcool-huangyou', 'zcool-kuaile', 'ma-shan-zheng', 'zhi-mang-xing', 'liu-jian-mao-cao', 'long-cang', 'lxgw-wenkai', 'playfair', 'kai-ti', 'li-shu', 'xing-kai', 'hu-po'] },
+                  font: { type: 'string', enum: ['', 'noto-sans-sc', 'noto-serif-sc', 'zcool-xiaowei', 'zcool-huangyou', 'zcool-kuaile', 'ma-shan-zheng', 'zhi-mang-xing', 'liu-jian-mao-cao', 'long-cang', 'lxgw-wenkai', 'playfair', 'anton', 'bebas-neue', 'oswald', 'archivo-black', 'alfa-slab', 'montserrat', 'poppins', 'space-grotesk', 'dm-serif', 'bodoni', 'cormorant', 'great-vibes', 'dancing-script', 'pacifico', 'kai-ti', 'li-shu', 'xing-kai', 'hu-po'] },
                   src: { type: 'string' },
                   align: { type: 'string' },
                   x: { type: 'number', description: 'Horizontal anchor, 0 to 1.' },

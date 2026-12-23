@@ -25,6 +25,42 @@ window.__ModuleLoader__.load({
     }
     const h = React.createElement;
 
+    /**
+     * Inline stroke icon. Header buttons used to print ⛶/⤡ as text, but many
+     * UI fonts (Segoe UI, Microsoft YaHei) have no U+2921 glyph, so the
+     * restore-full-screen button rendered as an empty box and looked missing.
+     * @param {'expand' | 'collapse' | 'panel' | 'panel-off'} kind - which icon to draw.
+     * @param {number} [size] - square edge in CSS pixels (default 13).
+     * @returns {object} an SVG element.
+     */
+    function Icon(kind, size) {
+      const edge = size || 13;
+      const panel = kind === 'panel' || kind === 'panel-off';
+      const lines = panel
+        ? ['M1.5 2.5h9v7h-9z', 'M6.5 2.5v7']
+        : kind === 'collapse'
+          ? ['M4.5 1.5v3h-3', 'M7.5 1.5v3h3', 'M7.5 10.5v-3h3', 'M4.5 10.5v-3h-3']
+          : ['M1.5 4.5v-3h3', 'M10.5 4.5v-3h-3', 'M10.5 7.5v3h-3', 'M1.5 7.5v3h3'];
+      const children = lines.map((d, index) => h('path', { key: index, d }));
+      if (kind === 'panel') {
+        children.push(h('rect', {
+          key: 'fill', x: 6.5, y: 2.5, width: 4, height: 7, fill: 'currentColor', stroke: 'none', opacity: 0.35,
+        }));
+      }
+      return h('svg', {
+        viewBox: '0 0 12 12',
+        width: edge,
+        height: edge,
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.3,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': true,
+        style: { display: 'block', flexShrink: 0 },
+      }, children);
+    }
+
     // ---------------------------------------------------------------------
     // Fonts: the Latin and Chinese faces of the official DeepSeek Harness
     // page, inlined so the poster renders identically offline.
@@ -459,6 +495,8 @@ void main(){
         noExports: 'Nothing exported yet.',
         fullscreen: 'Full screen',
         restore: 'Restore',
+        hidePanel: 'Hide settings panel',
+        showPanel: 'Show settings panel',
       },
       zh: {
         open: '海报',
@@ -577,6 +615,8 @@ void main(){
         noExports: '还没有导出过海报。',
         fullscreen: '全屏',
         restore: '还原',
+        hidePanel: '隐藏设置面板',
+        showPanel: '显示设置面板',
       },
     };
 
@@ -2513,6 +2553,10 @@ void main(){
       }, [tab]);
       const [mode, setMode] = React.useState('single');
       const [fullscreen, setFullscreen] = React.useState(false);
+      // Full screen keeps the settings panel by default; this only lets the
+      // user tuck it away for a clean look at the poster, and it is dropped
+      // again as soon as full screen is left.
+      const [panelHidden, setPanelHidden] = React.useState(false);
       const [customSize, setCustomSize] = React.useState(null);
       // Expansion defaults to headline-only. Whitelisting by id would miss
       // layers that arrive with the first host pull (images/QR/badges were
@@ -2687,7 +2731,7 @@ void main(){
           // The Save As dialog forwards its Escape to the page when it
           // closes; that must not also close the studio window.
           if (store.pickerActive || Date.now() - store.lastPickerAt < 500) return;
-          if (fullscreen) { setFullscreen(false); return; }
+          if (fullscreen) { setFullscreen(false); setPanelHidden(false); return; }
           store.open = false;
           store.emit();
         };
@@ -4084,8 +4128,8 @@ void main(){
       }, [
         h('div', {
           key: 'header',
-          onMouseDown: embedded ? undefined : startDrag,
-          style: { display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderBottom: '1px solid var(--dsw-alias-border-l1, #34343c)', cursor: embedded ? 'default' : 'move' },
+          onMouseDown: embedded || fullscreen ? undefined : startDrag,
+          style: { display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderBottom: '1px solid var(--dsw-alias-border-l1, #34343c)', cursor: embedded || fullscreen ? 'default' : 'move' },
         }, [
           h('select', {
             key: 'size',
@@ -4119,12 +4163,35 @@ void main(){
             title: status,
             style: { flex: '1 1 auto', minWidth: 0, margin: '0 4px', fontSize: 11, color: 'var(--dsw-alias-label-secondary, #9a9aa6)', textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
           }, status),
+          fullscreen ? h('button', {
+            key: 'panel',
+            type: 'button',
+            title: panelHidden ? store.translate('showPanel') : store.translate('hidePanel'),
+            'aria-label': panelHidden ? store.translate('showPanel') : store.translate('hidePanel'),
+            onClick: () => setPanelHidden(!panelHidden),
+            style: {
+              marginLeft: 0,
+              width: 26,
+              height: 26,
+              borderRadius: 7,
+              border: '1px solid var(--dsw-alias-border-l1, #34343c)',
+              background: panelHidden ? 'var(--dsw-alias-bg-layer-2, #26262d)' : 'transparent',
+              color: 'var(--dsw-alias-label-secondary, #9a9aa6)',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            },
+          }, Icon('panel')) : null,
           h('button', {
             key: 'fullscreen',
             type: 'button',
             title: fullscreen ? store.translate('restore') : store.translate('fullscreen'),
             'aria-label': fullscreen ? store.translate('restore') : store.translate('fullscreen'),
-            onClick: () => setFullscreen(!fullscreen),
+            onClick: () => {
+              if (fullscreen) setPanelHidden(false);
+              setFullscreen(!fullscreen);
+            },
             style: {
               marginLeft: 0,
               width: 26,
@@ -4134,9 +4201,11 @@ void main(){
               background: 'transparent',
               color: 'var(--dsw-alias-label-secondary, #9a9aa6)',
               cursor: 'pointer',
-              fontSize: 12,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             },
-          }, fullscreen ? '⤡' : '⛶'),
+          }, Icon(fullscreen ? 'collapse' : 'expand')),
           embedded ? null : h('button', {
             key: 'close',
             type: 'button',
@@ -4164,7 +4233,7 @@ void main(){
             key: 'stage',
             style: { flex: '1 1 auto', minWidth: 0, display: 'flex', overflow: 'hidden', background: 'var(--dsw-alias-bg-layer-1, #1f1f25)' },
           }, stage),
-          fullscreen ? null : h('div', {
+          fullscreen && panelHidden ? null : h('div', {
             key: 'controls',
             style: {
               flex: '0 0 300px',
@@ -4213,7 +4282,7 @@ void main(){
                   : tab === 'variants' ? variantsView : libraryView),
           ]),
         ]),
-        fullscreen ? null : h('div', {
+        h('div', {
           key: 'footer',
           style: { display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderTop: '1px solid var(--dsw-alias-border-l1, #34343c)' },
         }, [

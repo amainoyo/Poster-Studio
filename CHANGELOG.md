@@ -6,6 +6,43 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 English | [中文](#中文)
 
+## [1.3.10] - 2026-12-23
+
+### Fixed
+
+- **A batch of variants no longer drags the whole design around.** Only the
+  headline takes part in a layout move. A variant used to set `x` on every text
+  layer, but `x` is the *centre* of a text block, not its left edge — pulling a
+  large headline's centre to 0.22 pushed half of the glyphs off the canvas, and
+  photos, QR codes and badges were lifted off the spot they were placed on.
+- **Layouts that put type on top of type are now dropped.** Twelve candidate
+  layouts are built instead of six; each is measured against the bounds the
+  renderer already computes, and a candidate that creates a *new* overlap is
+  thrown away. Overlaps already in the design stay allowed, so a poster built
+  around a watermark behind its headline keeps that look. On a dense real
+  poster, two of the original six were headline-on-headline garbage; how many
+  were dropped is now reported in the panel header.
+- **Per-size overrides (「此尺寸独立」) no longer swallow a variant silently.**
+  A variant expresses a layout for the size on screen, but overrides are merged
+  on top of the layers at draw time — with that switch on, six variants differed
+  only in palette and nothing said so. A variant now clears its own size's
+  override bucket, both in the preview and when applied; undo brings it back.
+
+### Added
+
+- **A way to clear a batch.** Closing the panel only hides it — the React tree is
+  never unmounted — so a batch could sit there all day with no way out short of
+  reloading the whole GUI.
+- **A stale batch marks itself.** A variant is a snapshot of the design at
+  generation time, including that moment's canvas size, so clicking an old
+  thumbnail after further editing replaces the current design and silently
+  changes the size back. The batch now dims and explains itself, and stays
+  clickable: it is a warning, not a lock.
+- **A note when the backdrop image hides the palette.** The five colour slots
+  drive the shader, which sits *behind* the backdrop image: on a poster with an
+  almost opaque image, half of what a variant changes is invisible, and the
+  natural conclusion was that the feature was broken.
+
 ## [1.3.9] - 2026-12-23
 
 ### Added
@@ -225,6 +262,31 @@ English | [中文](#中文)
 ---
 
 # 中文
+
+## [1.3.10] - 2026-12-23
+
+### 修复
+
+- **批量变体不再把整张设计一起搬走**：现在只有主标题参与版式移动。以前变体会给每个
+  文字层都改 `x`，而 `x` 是文本块的**中心**、不是左边缘——把大标题的中心拉到 0.22，
+  就必然有一半字出画布；图片、二维码、角标也被从作者摆放的位置挪走。
+- **会压住文字的版式现在会被淘汰**：候选从 6 组扩到 12 组，每张都用渲染器已经算好的
+  图层矩形量一遍，凡是制造出**新的**重叠就丢掉。设计里本来就有的叠压照样保留——以大字
+  压小字为意图的海报不会因此失去原有样子。在一张图层较多的真实海报上，原来 6 张里有
+  2 张是"标题压在别的字上"的废图；淘汰了几个现在会写在面板标题栏。
+- **「此尺寸独立」不再静默吃掉变体**：变体表达的是"当前尺寸的一套版式"，而该开关的
+  覆盖值是在绘制时盖在图层之上的——开着它时六张变体只剩配色在变，且毫无提示。现在
+  变体会清掉自己那一份该尺寸的覆盖桶（预览与应用都生效），撤销可以还原。
+
+### 新增
+
+- **可以清空一批变体**：关闭面板只是隐藏，React 树从不卸载，所以一批变体能在面板里
+  挂一整天，而在此之前想丢掉它只能刷新整个 GUI。
+- **过期的批次会自己标脏**：变体是生成那一刻的快照，连当时的画布尺寸一起带着——后面
+  又改了很多东西再点旧缩略图，会覆盖当前设计并把尺寸悄悄拽回去。现在整批会降透明度并
+  说明原因，同时保持可点：这是警告，不是锁死。
+- **背景图挡住配色时会说明**：配色五格驱动的是着色器，而着色器在背景图**之下**——
+  背景图接近不透明时，变体改动的另一半根本看不出来，而用户没有别的线索，只会以为功能坏了。
 
 ## [1.3.9] - 2026-12-23
 

@@ -61,6 +61,22 @@ window.__ModuleLoader__.load({
       }, children);
     }
 
+    /**
+     * How much horizontal room the desktop window's own caption controls take
+     * at the top-right. Electron renders the Windows caption buttons as a
+     * native titleBarOverlay on top of the web content, so no CSS z-index can
+     * cover them — a full-screen panel has to step aside instead. DSH marks the
+     * desktop shell with `data-windows-titlebar` and reserves a 40px band there
+     * (`--dsh-windows-titlebar-height`); the overlay itself is three 46px
+     * buttons, so reserve 138px plus a gap. macOS puts its traffic lights at the
+     * top-left, and a plain browser has no caption at all: neither needs a gap.
+     * @returns {number} padding-right in CSS pixels for the panel header.
+     */
+    function captionInset() {
+      const rootEl = typeof document === 'undefined' ? null : document.documentElement;
+      return rootEl && rootEl.hasAttribute('data-windows-titlebar') ? 138 + 10 : 10;
+    }
+
     // ---------------------------------------------------------------------
     // Fonts: the Latin and Chinese faces of the official DeepSeek Harness
     // page, inlined so the poster renders identically offline.
@@ -495,6 +511,7 @@ void main(){
         noExports: 'Nothing exported yet.',
         fullscreen: 'Full screen',
         restore: 'Restore',
+        exitFullscreen: 'Exit full screen',
         hidePanel: 'Hide settings panel',
         showPanel: 'Show settings panel',
       },
@@ -615,6 +632,7 @@ void main(){
         noExports: '还没有导出过海报。',
         fullscreen: '全屏',
         restore: '还原',
+        exitFullscreen: '退出全屏',
         hidePanel: '隐藏设置面板',
         showPanel: '显示设置面板',
       },
@@ -4129,7 +4147,17 @@ void main(){
         h('div', {
           key: 'header',
           onMouseDown: embedded || fullscreen ? undefined : startDrag,
-          style: { display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderBottom: '1px solid var(--dsw-alias-border-l1, #34343c)', cursor: embedded || fullscreen ? 'default' : 'move' },
+          style: {
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            // Full screen spans the whole window, so its right edge sits under the
+            // native caption overlay; give those buttons their band back.
+            padding: '8px 10px',
+            paddingRight: fullscreen ? captionInset() : 10,
+            borderBottom: '1px solid var(--dsw-alias-border-l1, #34343c)',
+            cursor: embedded || fullscreen ? 'default' : 'move',
+          },
         }, [
           h('select', {
             key: 'size',
@@ -4186,7 +4214,7 @@ void main(){
           h('button', {
             key: 'fullscreen',
             type: 'button',
-            title: fullscreen ? store.translate('restore') : store.translate('fullscreen'),
+            title: `${fullscreen ? store.translate('restore') : store.translate('fullscreen')}${fullscreen ? ' (Esc)' : ''}`,
             'aria-label': fullscreen ? store.translate('restore') : store.translate('fullscreen'),
             onClick: () => {
               if (fullscreen) setPanelHidden(false);
@@ -4286,6 +4314,26 @@ void main(){
           key: 'footer',
           style: { display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderTop: '1px solid var(--dsw-alias-border-l1, #34343c)' },
         }, [
+          // Second, unmissable way out: the bottom-left corner is the farthest
+          // point from the caption overlay and is always our own territory.
+          fullscreen ? h('button', {
+            key: 'exitFullscreen',
+            type: 'button',
+            title: `${store.translate('exitFullscreen')} (Esc)`,
+            onClick: () => { setFullscreen(false); setPanelHidden(false); },
+            style: {
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 10px',
+              borderRadius: 7,
+              border: '1px solid var(--dsw-alias-border-l1, #34343c)',
+              background: 'transparent',
+              color: 'var(--dsw-alias-label-secondary, #9a9aa6)',
+              fontSize: 12,
+              cursor: 'pointer',
+            },
+          }, Icon('collapse'), store.translate('exitFullscreen')) : null,
           h('button', {
             key: 'export',
             type: 'button',

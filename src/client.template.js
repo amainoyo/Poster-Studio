@@ -601,6 +601,8 @@ void main(){
         variantsTab: 'Variants',
         variantsTrimmed: '{n} layouts dropped for covering type',
         variantsPaletteHidden: 'The backdrop image nearly covers the shader, which is what the palettes drive — a palette change barely shows on this poster',
+        variantsStale: 'This batch predates your latest changes — applying one replaces the current design, including its canvas size',
+        clearVariants: 'Clear variants',
         library: 'Library',
         shScale: 'scale',
         shSpeed: 'speed',
@@ -726,6 +728,8 @@ void main(){
         variantsTab: '变体',
         variantsTrimmed: '已去掉 {n} 个会压住文字的版式',
         variantsPaletteHidden: '背景图几乎盖住了着色器，而配色只作用于着色器——这张海报上配色变化基本看不出来',
+        variantsStale: '这批变体是你后续修改之前的，点用会覆盖当前设计（包括画布尺寸）',
+        clearVariants: '清空变体',
         library: '图库',
         shScale: '缩放',
         shSpeed: '流速',
@@ -2816,6 +2820,9 @@ void main(){
         if (resolve) resolve(value);
       };
       const [variants, setVariants] = React.useState([]);
+      // Fingerprint of the design the batch was generated from, kept beside the
+      // batch so the pane can tell whether it still describes anything true.
+      const [variantsBase, setVariantsBase] = React.useState('');
       const [library, setLibrary] = React.useState([]);
       const [position, setPosition] = React.useState(() => {
         try {
@@ -3220,6 +3227,7 @@ void main(){
         const built = await renderVariants(base, list, width, height, 6, moved);
         if (built.rejected > 0) setStatus(store.translate('variantsTrimmed').replace('{n}', String(built.rejected)));
         setVariants(built.thumbs);
+        setVariantsBase(JSON.stringify(base));
         setTab('variants');
       };
 
@@ -4166,12 +4174,17 @@ void main(){
       // an almost opaque image swallows half of what a variant changes. Say so
       // rather than let the user conclude the feature is broken.
       const paletteHidden = Boolean(spec.background && spec.background.image) && Number(spec.background.opacity ?? 1) >= 0.9;
+      // A variant is a snapshot of the design at generation time — including that
+      // moment's canvas size — and closing the panel only hides it, never unmounts
+      // it, so a batch can sit here while the design moves on underneath. Mark it
+      // instead of silently keeping it live, and give the user a way out.
+      const variantsStale = variants.length > 0 && JSON.stringify(spec) !== variantsBase;
       const variantsGrid = variants.length === 0
         ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary, #9a9aa6)' } }, store.translate('variants'))
-        : h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 } }, variants.map((variant, index) => h('button', {
+        : h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, opacity: variantsStale ? 0.45 : 1 } }, variants.map((variant, index) => h('button', {
           key: `variant-${index}`,
           type: 'button',
-          title: store.translate('applyVariant'),
+          title: store.translate(variantsStale ? 'variantsStale' : 'applyVariant'),
           onClick: () => { store.applySpec(variant.spec); setTab('content'); },
           style: { padding: 0, border: '1px solid var(--dsw-alias-border-l1, #34343c)', borderRadius: 6, overflow: 'hidden', background: 'transparent', cursor: 'pointer' },
         }, h('canvas', {
@@ -4184,12 +4197,24 @@ void main(){
           },
           style: { width: '100%', display: 'block' },
         }))));
+      const variantsHintStyle = { fontSize: 12, lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary, #9a9aa6)' };
       const variantsView = h('div', {
         key: 'pane-variants',
         style: { display: 'flex', flexDirection: 'column', gap: 8 },
-      }, paletteHidden ? h('div', {
-        style: { fontSize: 12, lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary, #9a9aa6)' },
-      }, store.translate('variantsPaletteHidden')) : null, variantsGrid);
+      }, [
+        paletteHidden ? h('div', { key: 'variants-hint-palette', style: variantsHintStyle }, store.translate('variantsPaletteHidden')) : null,
+        variantsStale ? h('div', { key: 'variants-hint-stale', style: variantsHintStyle }, store.translate('variantsStale')) : null,
+        // The only way out of a batch inside a session: the panel is never
+        // unmounted on close, so without this the user would have to reload the
+        // whole GUI to drop it.
+        variants.length > 0 ? h('button', {
+          key: 'variants-clear',
+          type: 'button',
+          onClick: () => { setVariants([]); setVariantsBase(''); },
+          style: { padding: '4px 8px', borderRadius: 6, border: '1px solid var(--dsw-alias-border-l1, #34343c)', background: 'transparent', color: 'var(--dsw-alias-label-secondary, #9a9aa6)', fontSize: 11, cursor: 'pointer', alignSelf: 'flex-start', fontFamily: FONT_STACK },
+        }, store.translate('clearVariants')) : null,
+        variantsGrid,
+      ].filter(Boolean));
 
       const clearLibrary = async () => {
         try {

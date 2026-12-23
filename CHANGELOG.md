@@ -6,6 +6,57 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 English | [中文](#中文)
 
+## [1.3.9] - 2026-12-23
+
+### Added
+
+- **Twenty-three more typefaces, 29 in total**, picked for what posters need
+  rather than what is fashionable:
+  - Chinese, online: 志莽行书 (running), 柳建毛草 (cursive), 龙藏 (handwriting),
+    站酷快乐 (rounded) and 霞鹜文楷 (running-regular). The last one is not on
+    Google Fonts, so it comes from the author's own npm webfont package — its
+    290+ `unicode-range` shards mean only the glyphs actually used get fetched.
+  - Latin, online, grouped by the job they do: title / condensed (Anton,
+    Bebas Neue, Oswald, Archivo Black, Alfa Slab One), geometric sans
+    (Montserrat 100–900, Poppins, Space Grotesk), serif and fashion
+    (DM Serif Display, Bodoni Moda, Cormorant Garamond), script
+    (Great Vibes, Dancing Script, Pacifico).
+  - Four faces that live on the machine rather than the network — KaiTi, a
+    clerical face, a running-regular face, an amber face. They ship with
+    Windows or Office, so nothing is downloaded and no licensing question arises.
+- **A face this machine does not have can no longer be selected.** The picker
+  labels it `(未安装)` and disables it, instead of quietly drawing 宋体. This is
+  not readable from `document.fonts.check()` — it answers for whatever the chain
+  finally resolved — and not from measuring a Chinese string either: a Chinese
+  glyph is one em wide in every face there is, so an installed family and a
+  missing one measure identical. So one glyph is rasterised against two fallbacks
+  and the pixels are compared: an installed face differs, a missing one is
+  pixel-identical to its fallback. 隶书 / 行楷 / 琥珀 come with Office or the
+  Windows Chinese supplemental fonts; install them and those entries light up on
+  their own, no update needed.
+- **Structure for a 29-entry picker**: three groups — Chinese, Latin, installed
+  here — and each layer's picker now draws its own label in the face it will
+  render, so picking stops being guess-and-check.
+- The smoke script now diffs the client's font list against the keys the host
+  accepts. That gap fails silently — an unknown font key is dropped from the
+  layer without any error — so it is a blocking assertion now.
+
+### Changed
+
+- The weight slider is finally real on Montserrat: the bundled copy is static
+  weight 500, and the online variable face is what makes 100–900 travel.
+- Two labels that were telling lies: Playfair Display now shows its full name,
+  and Bebas Neue is marked 仅大写 / caps-only — it has no lowercase, which read
+  as a broken font rather than as a property of the face.
+- Poppins is requested with its nine weights listed one by one. It is not a
+  variable font on Google Fonts, so a `wght@100..900` range request is refused by
+  the CSS2 API and the face would silently never arrive.
+
+### Fixed
+
+- The release script's completion check diffs the whole release range now, not
+  just the release commit, so a fix landed after tagging is no longer missed.
+
 ## [1.3.8] - 2026-12-23
 
 ### Fixed
@@ -174,6 +225,45 @@ English | [中文](#中文)
 ---
 
 # 中文
+
+## [1.3.9] - 2026-12-23
+
+### 新增
+
+- **字体从 6 款增加到 29 款（+23）**，按海报实际需要挑的，不是按流行度：
+  - 在线中文：志莽行书（行书）、柳建毛草（草书）、龙藏（手写）、站酷快乐（圆体）、
+    霞鹜文楷（行楷）。霞鹜文楷不在 Google Fonts 上，改用作者自己发布的 npm webfont
+    包——它按 290 多个 `unicode-range` 分片，只下载真正用到的字。
+  - 在线西文，按用途分组：标题／压缩体（Anton、Bebas Neue、Oswald、Archivo Black、
+    Alfa Slab One）、几何无衬线（Montserrat 100–900、Poppins、Space Grotesk）、
+    衬线与时尚（DM Serif Display、Bodoni Moda、Cormorant Garamond）、
+    手写花体（Great Vibes、Dancing Script、Pacifico）。
+  - 四款**本机字族**（楷体、隶书、行楷、琥珀）：字体在本机而不在网上，随 Windows 或
+    Office 安装，不下载、也不产生授权问题。
+- **本机没有的字体现在选不了**：选择器标「（未安装）」并禁用，而不是悄悄换成宋体。
+  这件事读不出来——`document.fonts.check()` 回答的是最终解析到的字体；比宽度也不行，
+  汉字在任何字面里都近乎 1em 全宽，装了和没装宽度恒等。所以改成栅格化：同一个字分别
+  对着两个回退画出来比像素，装了必有差异，没装则与回退逐像素相同。
+  隶书／行楷／琥珀 来自 Office 或 Windows 的中文补充字体，装上后这几项自动解禁，
+  不需要更新插件。
+- **29 个选项的选择器加了结构**：分成「中文字体／西文字体／本机字体」三组，并且每层
+  的字体下拉直接用将要渲染的字面显示自己的标签，选择不再靠试。
+- 冒烟脚本现在会比对 client 的字体表与 Host 接受的 key。这个缺口是**静默失败**的——
+  Host 不认识的字体 key 会把图层的字体直接丢掉且不报错——所以做成阻断式断言。
+
+### 变更
+
+- 字重滑杆在 Montserrat 上终于真正生效：内置那份是固定 500，在线可变版才让
+  100–900 能走。
+- 两处会误导人的标签：Playfair Display 显示全名；Bebas Neue 标注「仅大写」——
+  它没有小写字母，此前被当成字体坏了，其实是字面本身的特性。
+- Poppins 改为逐个列出九个字重。它在 Google Fonts 上不是可变字体，
+  `wght@100..900` 这种可变区间请求会被 CSS2 API 拒掉，字体将静默加载不到。
+
+### 修复
+
+- 发版脚本的完成自检改为比对**整个发布区间**，而不是只看发布提交，
+  打了 tag 之后再补的修复提交不会再被漏掉。
 
 ## [1.3.8] - 2026-12-23
 

@@ -4141,6 +4141,14 @@ void main(){
           background: fullscreen ? '#0a0a0c' : 'var(--dsw-alias-bg-overlay, #232329)',
           boxShadow: fullscreen || embedded ? 'none' : '0 24px 64px rgba(0,0,0,0.38)',
           pointerEvents: 'auto',
+          // The desktop shell paints a full-width window-drag band across the top
+          // of the window (.frame::before { -webkit-app-region: drag }). app-region
+          // is inherited and hit-tested by geometry — z-index is ignored — so every
+          // control sitting under that band stops receiving clicks: a full-screen
+          // panel shows its header buttons but none of them react, and hover hints
+          // and text selection in the status area die too. The panel opts out of the
+          // drag region entirely; moving it is our own startDrag, never the OS band.
+          WebkitAppRegion: 'no-drag',
           fontFamily: FONT_STACK,
         },
       }, [

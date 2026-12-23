@@ -31,6 +31,13 @@ DSH（DeepSeek Harness）桌面版的插件 `@oyang/dsh-poster-studio`：一个�
 - `git push` 常见退出码 1 的**假失败**：认 stderr 的 `old..new  main -> main`。
 - 写文本文件用 node，别用 PowerShell `>`（PS 5.1 会写 UTF-16 BOM）。
 - **不要碰用户数据** `~/.dsh/poster-studio/`（spec.json / versions / palettes 是用户作品）。
+  ⚠️ **spec 是自动存盘的**：所以「只是用 DOM 点一下面板试试」等价于**修改用户作品**，
+  改完不落盘只存在于你以为如此。要试字体/图层参数，先在浏览器里 `JSON.stringify` 出一份
+  内存 spec 留底，或者干脆只读 `GET /poster-studio/spec`。
+  另外手风琴里「刚点开的行」与「当前存在的 `<select>`」不保证同一层——按 DOM 顺序推断
+  图层身份会写错对象；改图层必须用该层**文字内容**在 select 附近反向确认身份。
+  （2026-12-23 踩过：为了截图给 5 个图层换字体，把用户 spec 的 title/footer 字体改掉了，
+  且非法值会被 `normalizeLayer` 悄悄兜底成默认，看不出痕迹。）
 
 ## 改完必须跑（本地验收线，全绿才算完成）
 

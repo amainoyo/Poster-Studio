@@ -46,12 +46,13 @@ const NEEDS_RELOAD = new Set(['src/client.template.js', 'build.cjs', 'presets/we
  * package.json 在这个流程里经常只是被 --prepare 改了 version。
  * 只有 version 变化不影响启动时注册的 Host 工具与路由，因此不该报「要重启」；
  * engines.dsh 等其它字段变了才算真改动。比对不出来时按真改动处理（保守提示）。
- * @param {string} ref - 要检查的提交（与其父提交比对）。
- * @returns {boolean} 该提交对 package.json 的改动是否只有 version 行。
+ * @param {string} from - 区间起点（通常是上一个 tag）。
+ * @param {string} to - 区间终点（本次 tag）。
+ * @returns {boolean} 该区间对 package.json 的改动是否只有 version 行。
  */
-function packageJsonVersionOnly(ref) {
+function packageJsonVersionOnly(from, to) {
   try {
-    const body = cap(GIT, ['diff', `${ref}^`, ref, '--', 'package.json'])
+    const body = cap(GIT, ['diff', from, to, '--', 'package.json'])
       .split('\n')
       .filter((l) => /^[+-][^+-]/.test(l));
     return body.length > 0 && body.every((l) => /"version"\s*:/.test(l));
@@ -355,14 +356,16 @@ if (!fs.existsSync(tgz)) fail(`找不到 ${tgz}`);
 console.log(`  ${tgzName}  ${(fs.statSync(tgz).size / 1024).toFixed(1)} KiB`);
 
 step('7. GitHub Release');
+// 上一个发布 tag：既用于 Full Changelog 链接，也用于完成步比对「本版本到底发了什么」——
+// release 提交本身永远只有版本号与 CHANGELOG，拿 tag^..tag 看会把真实代码改动全部漏掉。
+const prevTag = cap(GIT, ['tag', '--sort=-v:refname'])
+  .split('\n')
+  .filter((t) => t !== tag)
+  .find((t) => parseVersion(t.replace(/^v/, '')));
 let notesFile = opts.notes;
 if (notesFile) {
   if (!fs.existsSync(notesFile)) fail(`--notes 指向的文件不存在：${notesFile}`);
 } else {
-  const prevTag = cap(GIT, ['tag', '--sort=-v:refname'])
-    .split('\n')
-    .filter((t) => t !== tag)
-    .find((t) => parseVersion(t.replace(/^v/, '')));
   const footer = prevTag ? `\n\n**Full Changelog**: https://github.com/amainoyo/Poster-Studio/compare/${prevTag}...${tag}\n` : '\n';
   fs.mkdirSync(path.join(ROOT, 'temp'), { recursive: true });
   notesFile = path.join(ROOT, 'temp', `NOTES-${opts.version}.md`);
@@ -375,8 +378,9 @@ step('完成');
 console.log(`  ${pkg.name} ${opts.version}  tag ${tag}`);
 let needs = { restart: true, reload: true }; // 比对不出来时保守：两种都提示
 try {
-  const changed = cap(GIT, ['diff', '--name-only', `${tag}^`, tag]).split('\n').filter(Boolean);
-  const versionOnly = packageJsonVersionOnly(tag);
+  const base = prevTag || `${tag}^`;
+  const changed = cap(GIT, ['diff', '--name-only', base, tag]).split('\n').filter(Boolean);
+  const versionOnly = packageJsonVersionOnly(base, tag);
   const restart = changed.some((f) => NEEDS_RESTART.has(f) && !(f === 'package.json' && versionOnly));
   const reload = changed.some((f) => NEEDS_RELOAD.has(f) || f.startsWith('presets/') || f.startsWith('templates/'));
   const files = changed.filter((f) => !['CHANGELOG.md', 'README.md', 'MAINTAINING.md', 'AGENTS.md'].includes(f));

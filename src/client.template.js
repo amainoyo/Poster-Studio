@@ -29,13 +29,13 @@ window.__ModuleLoader__.load({
      * Inline stroke icon. Header buttons used to print ⛶/⤡ as text, but many
      * UI fonts (Segoe UI, Microsoft YaHei) have no U+2921 glyph, so the
      * restore-full-screen button rendered as an empty box and looked missing.
-     * @param {'expand' | 'collapse' | 'panel' | 'panel-off'} kind - which icon to draw.
+     * @param {'expand' | 'collapse' | 'panel'} kind - which icon to draw.
      * @param {number} [size] - square edge in CSS pixels (default 13).
      * @returns {object} an SVG element.
      */
     function Icon(kind, size) {
       const edge = size || 13;
-      const panel = kind === 'panel' || kind === 'panel-off';
+      const panel = kind === 'panel';
       const lines = panel
         ? ['M1.5 2.5h9v7h-9z', 'M6.5 2.5v7']
         : kind === 'collapse'
@@ -511,7 +511,6 @@ void main(){
         noExports: 'Nothing exported yet.',
         fullscreen: 'Full screen',
         restore: 'Restore',
-        exitFullscreen: 'Exit full screen',
         hidePanel: 'Hide settings panel',
         showPanel: 'Show settings panel',
       },
@@ -632,7 +631,6 @@ void main(){
         noExports: '还没有导出过海报。',
         fullscreen: '全屏',
         restore: '还原',
-        exitFullscreen: '退出全屏',
         hidePanel: '隐藏设置面板',
         showPanel: '显示设置面板',
       },
@@ -4322,26 +4320,6 @@ void main(){
           key: 'footer',
           style: { display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderTop: '1px solid var(--dsw-alias-border-l1, #34343c)' },
         }, [
-          // Second, unmissable way out: the bottom-left corner is the farthest
-          // point from the caption overlay and is always our own territory.
-          fullscreen ? h('button', {
-            key: 'exitFullscreen',
-            type: 'button',
-            title: `${store.translate('exitFullscreen')} (Esc)`,
-            onClick: () => { setFullscreen(false); setPanelHidden(false); },
-            style: {
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '5px 10px',
-              borderRadius: 7,
-              border: '1px solid var(--dsw-alias-border-l1, #34343c)',
-              background: 'transparent',
-              color: 'var(--dsw-alias-label-secondary, #9a9aa6)',
-              fontSize: 12,
-              cursor: 'pointer',
-            },
-          }, Icon('collapse'), store.translate('exitFullscreen')) : null,
           h('button', {
             key: 'export',
             type: 'button',

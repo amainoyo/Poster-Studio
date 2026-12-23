@@ -122,18 +122,24 @@ if (!current) fail(`package.json 里的 version（${pkg.version}）不是三段 
 const sameAsPkg = cmpVersion(next, current) === 0;
 if (cmpVersion(next, current) < 0) fail(`版本号 ${opts.version} 小于 package.json 当前值 ${pkg.version}`);
 if (sameAsPkg) {
-  // --prepare 已经把 package.json 写成目标版本，正式发版就是同号再跑一次。
-  // 只在这份 bump 尚未提交时放行；同号却干净，说明版本号被单独提交过而没发版，
-  // 或者已经发过又在跑，两种都要人先看一眼。
-  if (opts.prepare) fail(`package.json 已经是 ${opts.version}：这个版本已经 --prepare 过了，接着填 CHANGELOG 再 --dry-run`);
-  const pkgDirty = capRaw(GIT, ['status', '--porcelain', '--', 'package.json']).trim();
-  if (!pkgDirty) {
-    fail(
-      `package.json 已经是 ${opts.version}，但它相对 HEAD 没有未提交改动。` +
-        '\n  说明这个版本号要么已经发过，要么被单独提交而没走完发版；先 git log --oneline -3 -- package.json 看清再决定。',
-    );
+  if (opts.resume) {
+    // --resume 的场景里版本号必然已经写进 release 提交，同号是常态；
+    // 真正的一致性由第 3 步的「HEAD 的 version == 目标版本」把关。
+    console.log(`  --resume：package.json 已是 ${opts.version}（release 提交已包含），继续`);
+  } else if (opts.prepare) {
+    // --prepare 已经把 package.json 写成目标版本，正式发版就是同号再跑一次。
+    fail(`package.json 已经是 ${opts.version}：这个版本已经 --prepare 过了，接着填 CHANGELOG 再 --dry-run`);
+  } else {
+    // 同号却干净，说明版本号被单独提交过而没发版，或者已经发过又在跑，都要人先看一眼。
+    const pkgDirty = capRaw(GIT, ['status', '--porcelain', '--', 'package.json']).trim();
+    if (!pkgDirty) {
+      fail(
+        `package.json 已经是 ${opts.version}，但它相对 HEAD 没有未提交改动。` +
+          '\n  说明这个版本号要么已经发过，要么被单独提交而没走完发版；先 git log --oneline -3 -- package.json 看清再决定。',
+      );
+    }
+    console.log(`  package.json 已由 --prepare 写成 ${opts.version}（未提交），继续`);
   }
-  console.log(`  package.json 已由 --prepare 写成 ${opts.version}（未提交），继续`);
 }
 if (typeof pkg.engines?.dsh !== 'string' || !pkg.engines.dsh.trim()) {
   fail('engines.dsh 为空或非法 —— 空/非法的范围会拒绝所有 DSH 版本，插件直接不加载');

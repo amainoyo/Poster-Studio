@@ -2,6 +2,8 @@
 // 发布助手 —— 把"发版"的机械尾巴一条命令跑完。
 //
 //   node scripts/release.mjs <版本号> [--notes <文件>] [--dry-run] [--skip-checks]
+//   node scripts/release.mjs <版本号> --prepare   先把 package.json 与 CHANGELOG 骨架写好
+//   node scripts/release.mjs <版本号> --resume    前 5 步已成功、6/7 步挂了：只补打包与 Release
 //
 // 做什么：
 //   1) 前置校验：仓库根、版本号格式与递增、tag 未占用、engines.dsh 合法、CHANGELOG 有该版本小节
@@ -41,12 +43,13 @@ const NEEDS_RESTART = new Set(['index.js', 'cordis.patch.yml', 'package.json', '
 // 改了这些 → 面板刷新（Ctrl+Shift+R）即可
 const NEEDS_RELOAD = new Set(['src/client.template.js', 'build.cjs', 'presets/welcome.json', 'assets/qrcode.min.js']);
 
-const opts = { version: '', notes: '', dryRun: false, skipChecks: false };
+const opts = { version: '', notes: '', dryRun: false, skipChecks: false, prepare: false, resume: false };
 for (let i = 2; i < process.argv.length; i += 1) {
   const a = process.argv[i];
   if (a === '--dry-run') opts.dryRun = true;
   else if (a === '--skip-checks') opts.skipChecks = true;
   else if (a === '--prepare') opts.prepare = true;
+  else if (a === '--resume') opts.resume = true;
   else if (a === '--notes') opts.notes = process.argv[++i] || '';
   else if (!opts.version && !a.startsWith('-')) opts.version = a;
   else fail(`未识别的参数：${a}`);
@@ -164,17 +167,23 @@ console.log(`  分支 ${branch}  ahead=${ahead} behind=${behind}`);
 
 step('2. tag 与 CHANGELOG');
 const tag = `v${opts.version}`;
-if (spawnSync(GIT, ['rev-parse', '-q', '--verify', `refs/tags/${tag}`], { cwd: ROOT, stdio: 'ignore' }).status === 0) {
-  fail(`本地已存在 tag ${tag}`);
-}
+const hasTag = spawnSync(GIT, ['rev-parse', '-q', '--verify', `refs/tags/${tag}`], { cwd: ROOT, stdio: 'ignore' }).status === 0;
 const remoteTagNames = new Set(
   cap(GIT, ['ls-remote', '--tags', 'origin'])
     .split('\n')
     .filter(Boolean)
     .map((l) => (l.split('\t')[1] || '').replace(/^refs\/tags\//, '').replace(/\^\{\}$/, '')),
 );
-if (remoteTagNames.has(tag)) fail(`远端已存在 tag ${tag}`);
-console.log(`  tag ${tag} 本地与远端都未占用（远端现有 ${remoteTagNames.size} 个 tag）`);
+if (opts.resume) {
+  if (!hasTag && !remoteTagNames.has(tag)) fail(`--resume 需要 ${tag} 已经打好；前 5 步没走完就不要用它`);
+  console.log(`  tag ${tag} 已存在 —— --resume：跳过提交与推送，只补打包与 GitHub Release`);
+} else if (hasTag) {
+  fail(`本地已存在 tag ${tag}`);
+} else if (remoteTagNames.has(tag)) {
+  fail(`远端已存在 tag ${tag}`);
+} else {
+  console.log(`  tag ${tag} 本地与远端都未占用（远端现有 ${remoteTagNames.size} 个 tag）`);
+}
 const changelog = fs.existsSync(path.join(ROOT, 'CHANGELOG.md')) ? fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8') : '';
 const lines = changelog.split('\n');
 const start = lines.findIndex((l) => new RegExp(`^## \\[${opts.version}\\]`).test(l));
@@ -237,15 +246,26 @@ const dirty = status
   .split('\n')
   .filter((l) => l.trim())
   .map((l) => l.slice(3).split(' -> ').pop());
-const unexpected = dirty.filter((f) => !RELEASE_COMMIT_ALLOW.has(f));
-if (unexpected.length) {
-  fail(
-    `工作区有不属于发布提交的改动：\n  ${unexpected.join('\n  ')}\n` +
-      '  先把功能改动单独提交（fix/feat），再跑发版。release 提交只含版本号与文档。',
-  );
+if (opts.resume) {
+  if (dirty.length) fail(`--resume 要求工作区干净（release 提交应已完成），当前还有：${dirty.join(', ')}`);
+  const headVersion = JSON.parse(cap(GIT, ['show', 'HEAD:package.json'])).version;
+  if (headVersion !== opts.version) fail(`HEAD 的 package.json 是 ${headVersion}，不是 ${opts.version}`);
+  if (hasTag) {
+    const [tagCommit, headCommit] = cap(GIT, ['rev-parse', `${tag}^{}`, 'HEAD']).split('\n');
+    if (tagCommit && headCommit && tagCommit !== headCommit) warn(`tag ${tag} 不指向 HEAD，确认这就是你要补发的提交`);
+  }
+  console.log('  干净，且 HEAD 已是目标版本');
+} else {
+  const unexpected = dirty.filter((f) => !RELEASE_COMMIT_ALLOW.has(f));
+  if (unexpected.length) {
+    fail(
+      `工作区有不属于发布提交的改动：\n  ${unexpected.join('\n  ')}\n` +
+        '  先把功能改动单独提交（fix/feat），再跑发版。release 提交只含版本号与文档。',
+    );
+  }
+  if (dirty.length) console.log(`  待提交：${dirty.join(', ')}`);
+  else console.log('  干净（版本号与 CHANGELOG 应已提交）');
 }
-if (dirty.length) console.log(`  待提交：${dirty.join(', ')}`);
-else console.log('  干净（版本号与 CHANGELOG 应已提交）');
 
 step('4. 构建 + 回归');
 if (opts.skipChecks) {
@@ -273,22 +293,35 @@ if (opts.dryRun) {
 }
 
 step('5. 提交与推送');
-if (dirty.length) run(GIT, ['add', '--', ...dirty]);
-const committed = cap(GIT, ['status', '--porcelain']);
-if (committed) {
-  run(GIT, ['commit', '-m', `chore: release ${opts.version}`]);
-} else {
-  const headVersion = JSON.parse(cap(GIT, ['show', 'HEAD:package.json'])).version;
-  if (headVersion !== opts.version) fail(`HEAD 的 package.json 版本是 ${headVersion}，不是 ${opts.version} —— 先改版本号再发`);
-  console.log('  无需新提交，HEAD 已是该版本');
+if (opts.resume) {
+  console.log('  --resume：跳过（提交、tag 与推送在上一轮已完成）');
+} else if (dirty.length) {
+  run(GIT, ['add', '--', ...dirty]);
+  const committed = cap(GIT, ['status', '--porcelain']);
+  if (committed) {
+    run(GIT, ['commit', '-m', `chore: release ${opts.version}`]);
+  } else {
+    const headVersion = JSON.parse(cap(GIT, ['show', 'HEAD:package.json'])).version;
+    if (headVersion !== opts.version) fail(`HEAD 的 package.json 版本是 ${headVersion}，不是 ${opts.version} —— 先改版本号再发`);
+    console.log('  无需新提交，HEAD 已是该版本');
+  }
+  run(GIT, ['tag', '-a', tag, '-m', tag]);
+  run(GIT, ['push', 'origin', 'main']);
+  run(GIT, ['push', 'origin', tag]);
 }
-run(GIT, ['tag', '-a', tag, '-m', tag]);
-run(GIT, ['push', 'origin', 'main']);
-run(GIT, ['push', 'origin', tag]);
 
 step('6. 打包');
-const packed = spawnSync(NPM, ['pack', '--pack-destination', 'temp'], { cwd: ROOT, encoding: 'utf8' });
-if (packed.status !== 0) fail(`npm pack 失败：${(packed.stderr || packed.stdout || '').trim()}`);
+const packed = spawnSync(NPM, ['pack', '--pack-destination', 'temp'], {
+  cwd: ROOT,
+  encoding: 'utf8',
+  // Windows 上 npm 是 npm.cmd：Node 打了 spawn 安全补丁之后（18.20 / 20.12 / 22+），
+  // 不带 shell 直接 spawn .cmd 会被拒 —— status 为 null、stdout/stderr 全空，
+  // 于是报错信息一片空白，看着像"npm 挂了"。必须走 shell。
+  shell: process.platform === 'win32',
+});
+if (packed.status !== 0) {
+  fail(`npm pack 失败：${(packed.stderr || packed.stdout || '').trim() || packed.error?.message || `退出码 ${packed.status}`}`);
+}
 const tgzName = packed.stdout
   .split('\n')
   .map((l) => l.trim())

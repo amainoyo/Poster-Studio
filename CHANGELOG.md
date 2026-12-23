@@ -6,6 +6,27 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 English | [中文](#中文)
 
+## [1.3.8] - 2026-12-23
+
+### Fixed
+
+- **The header controls work again in full screen, on the desktop.** Two
+  independent causes, both specific to the desktop shell and invisible in a browser:
+  - The Windows caption buttons are a native Electron `titleBarOverlay` painted on
+    top of the web content, so no CSS `z-index` could cover them and the header's
+    right-hand controls sat underneath. Full screen now reserves their band — the
+    header gains 148px of `padding-right` — and only under `html[data-windows-titlebar]`:
+    macOS keeps its traffic lights on the left, and a plain browser has no caption.
+  - The shell paints a full-width window-drag band across the top 40px of the
+    window (`.frame::before` with `-webkit-app-region: drag`). app-region is
+    inherited and hit-tested by geometry, so `z-index` is simply ignored: every
+    panel control under that band rendered and hovered normally but never received
+    a click. The panel root now opts out of the drag region, which is exactly how
+    the shell marks its own controls sitting inside the same band.
+- **The status hints in the header work again** (`saved`, export progress): they sat
+  in the same drag band, so their tooltips never appeared and the text could not be
+  selected.
+
 ## [1.3.7] - 2026-12-23
 
 ### Added
@@ -153,6 +174,23 @@ English | [中文](#中文)
 ---
 
 # 中文
+
+## [1.3.8] - 2026-12-23
+
+### 修复
+
+- **桌面端全屏时标题栏控件重新可用。** 两个互相独立的原因，都只出现在桌面端，
+  在浏览器里复现不出来：
+  - Windows 的 caption 按钮是 Electron `titleBarOverlay` 的原生叠加层，画在 web 内容
+    之上，CSS `z-index` 压不住，header 右端控件正好被压在它下面。全屏现在让出这条带——
+    header 的 `padding-right` 增加 148px——且只在 `html[data-windows-titlebar]` 下生效：
+    macOS 的红绿灯在左侧，纯浏览器没有 caption，都不需要让。
+  - 宿主把窗口顶部 40px 整条画成窗口拖拽带（`.frame::before` 带
+    `-webkit-app-region: drag`）。app-region 会被继承、按几何命中，`z-index` 完全不参与：
+    面板落在这条带里的控件渲染与 hover 都正常，却收不到点击。面板根节点现在整体退出
+    拖拽区——这与宿主给同一条带内的自家控件标 `no-drag` 的做法一致。
+- **标题栏的提示信息恢复**（已保存、导出进度等）：它们同样在那条拖拽带里，此前 hover
+  提示弹不出、文本也选不中。
 
 ## [1.3.7] - 2026-12-23
 

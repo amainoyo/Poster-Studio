@@ -6,6 +6,38 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 English | [中文](#中文)
 
+## [1.3.7] - 2026-12-23
+
+### Added
+
+- **A settings-panel toggle for full screen.** The header now carries a button
+  that tucks the 300px sidebar away for an unobstructed look at the poster and
+  brings it back with one more click. It only appears in full screen, and
+  leaving full screen always restores the panel.
+
+### Changed
+
+- The full screen and restore buttons are drawn as inline SVG instead of
+  printing the characters ⛶ (U+26F6) and ⤡ (U+2921); see the fix below.
+
+### Fixed
+
+- **Full screen keeps the settings panel and the export bar.** Both used to be
+  dropped entirely, which turned full screen into a canvas you could not edit
+  and could only leave with Esc. Full screen is now simply the panel enlarged:
+  the size selector, the layer editor, the five tabs and the export controls
+  all stay in place, and only the round corners, border, shadow and resize
+  handles are dropped.
+- **The restore button is no longer invisible.** UI fonts such as Segoe UI and
+  Microsoft YaHei carry no glyph for U+2921, so the character-printed restore
+  button rendered as an empty box and full screen looked like it had no way
+  out — while the enter-full-screen ⛶ was visible, because Segoe UI Symbol
+  does have that codepoint.
+- **Dragging the header in full screen no longer moves the window.** The drag
+  kept writing a `position` that full screen ignores, so the floating window
+  reappeared somewhere unexpected after leaving full screen. The header no
+  longer starts a drag there, and its cursor reads `default`.
+
 ## [1.3.6] - 2026-12-21
 
 ### Changed
@@ -121,6 +153,30 @@ English | [中文](#中文)
 ---
 
 # 中文
+
+## [1.3.7] - 2026-12-23
+
+### 新增
+
+- **全屏时的「隐藏设置面板」开关。** 标题栏多了一个按钮，可把 300px 侧栏收起、纯看
+  海报，再点一下即恢复。该开关只在全屏时出现，且退出全屏必定恢复面板。
+
+### 变更
+
+- 全屏与还原按钮改为内联 SVG 绘制，不再直接打字符 ⛶（U+26F6）与 ⤡（U+2921），
+  原因见下方修复。
+
+### 修复
+
+- **全屏不再砍掉设置卡片与导出栏。** 此前这两块直接不渲染，全屏等于得到一张不能
+  编辑、只能按 Esc 离开的画布。现在全屏只是把面板放大：尺寸选择、图层编辑、五个
+  标签页与导出控件全部留在原位，只去掉圆角、边框、阴影与缩放手柄。
+- **还原按钮不再隐形。** Segoe UI、微软雅黑等 UI 字体没有 U+2921 的字形，用字符画的
+  还原按钮渲染成空白方块，全屏后看起来根本没有退出入口；而进入全屏的 ⛶ 看得见，
+  是因为 Segoe UI Symbol 里有这个码位。
+- **全屏时拖标题栏不再挪动窗口。** 此前拖拽仍会写入 `position`，而全屏忽略该值，
+  于是退出全屏后浮动窗口出现在意料之外的位置。全屏下标题栏不再触发拖拽，
+  cursor 也改为 `default`。
 
 ## [1.3.6] - 2026-12-21
 

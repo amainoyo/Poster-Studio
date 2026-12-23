@@ -599,6 +599,7 @@ void main(){
         askAi: 'AI copy',
         variants: 'Variants',
         variantsTab: 'Variants',
+        variantsTrimmed: '{n} layouts dropped for covering type',
         library: 'Library',
         shScale: 'scale',
         shSpeed: 'speed',
@@ -722,6 +723,7 @@ void main(){
         askAi: 'AI 文案',
         variants: '批量变体',
         variantsTab: '变体',
+        variantsTrimmed: '已去掉 {n} 个会压住文字的版式',
         library: '图库',
         shScale: '缩放',
         shSpeed: '流速',
@@ -1208,11 +1210,13 @@ void main(){
     };
 
     /**
-     * Build one batch of poster variants: palette rotation crossed with a
-     * few layout moves.
+     * Build a batch of poster variants: palette rotation crossed with layout
+     * moves. More candidates than needed are built, because a candidate whose
+     * new layout puts type on top of type is dropped after it has been measured
+     * (see renderVariants) — six usable thumbnails beat six with two garbage in.
      * @param {Record<string, any>} spec - the specification to vary.
-     * @param {number} count - how many variants to build.
-     * @returns {Record<string, any>[]} the variant specifications.
+     * @param {number} count - how many variants were asked for.
+     * @returns {Record<string, any>[]} the candidate specifications.
      */
     function buildVariants(spec, count) {
       const layouts = [
@@ -1222,34 +1226,90 @@ void main(){
         { align: 'center', x: 0.5, y: 0.5, scale: 1.18 },
         { align: 'left', x: 0.22, y: 0.3, scale: 1.06 },
         { align: 'right', x: 0.78, y: 0.78, scale: 0.8 },
+        { align: 'left', x: 0.3, y: 0.22, scale: 1 },
+        { align: 'right', x: 0.7, y: 0.62, scale: 1.04 },
+        { align: 'center', x: 0.5, y: 0.66, scale: 0.9 },
+        { align: 'left', x: 0.24, y: 0.46, scale: 1.1 },
+        { align: 'right', x: 0.76, y: 0.24, scale: 0.92 },
+        { align: 'center', x: 0.5, y: 0.8, scale: 0.84 },
       ];
       const variants = [];
-      for (let index = 0; index < count; index += 1) {
+      // A variant expresses a layout for the size on screen, in base layer
+      // coordinates. Per-size overrides are merged on top of the layers at draw
+      // time, so leaving them in place would silently hold the design still and
+      // show six palettes of the same layout; the null clears this size's bucket,
+      // both here and when the variant is applied.
+      const sizeOverrides = { ...(spec.sizeOverrides ?? {}), [spec.size]: null };
+      for (let index = 0; index < count * 2; index += 1) {
         const palette = PALETTES[index % PALETTES.length];
         const layout = layouts[index % layouts.length];
         variants.push({
           ...spec,
+          sizeOverrides,
           colors: { ...palette.colors },
-          layers: spec.layers.map((layer) => (
-            layer.id === 'title'
-              ? { ...layer, align: layout.align, x: layout.x, y: layout.y, size: Math.round(layer.size * layout.scale) }
-              : { ...layer, align: layout.align, x: layout.x }
-          )),
+          layers: spec.layers.map((layer) => {
+            // A layout experiment moves the headline and nothing else. x is the
+            // centre of a text block (see drawLayer), so pulling a large layer to
+            // 0.22 pushes half of it off the canvas, and a photo, a QR code or a
+            // badge was placed deliberately in the first place.
+            if (layer.id === 'title') {
+              return { ...layer, align: layout.align, x: layout.x, y: layout.y, size: Math.round(layer.size * layout.scale) };
+            }
+            return { ...layer };
+          }),
         });
       }
       return variants;
     }
 
     /**
-     * Render one batch of variants into small preview canvases. One WebGL
-     * context renders them in turn, so a batch never exhausts the browser's
-     * context budget.
-     * @param {Record<string, any>[]} variants - the variant specifications.
+     * Overlap of two layout boxes in poster pixels, or 0 when they merely brush.
+     * @param {Record<string, any>} a - one box.
+     * @param {Record<string, any>} b - the other box.
+     * @returns {number} the overlapping area, 0 when there is no real overlap.
+     */
+    function overlapArea(a, b) {
+      const wide = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+      const tall = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+      return wide > 3 && tall > 3 ? wide * tall : 0;
+    }
+
+    /**
+     * Does one variant put type on top of type where the design does not already?
+     * Overlaps the designer drew on purpose stay allowed — only new ones count —
+     * so a poster built around a watermark over its headline keeps that look.
+     * @param {Map<string, Record<string, any>>} base - boxes of the current design.
+     * @param {Map<string, Record<string, any>>} next - boxes of the candidate.
+     * @param {Set<string>} moved - ids this variant repositions.
+     * @returns {boolean} true when the candidate should be dropped.
+     */
+    function coversType(base, next, moved) {
+      const ids = Array.from(next.keys());
+      for (let i = 0; i < ids.length; i += 1) {
+        for (let j = i + 1; j < ids.length; j += 1) {
+          if (!moved.has(ids[i]) && !moved.has(ids[j])) continue;
+          if (!overlapArea(next.get(ids[i]), next.get(ids[j]))) continue;
+          const before = base.has(ids[i]) && base.has(ids[j]) ? overlapArea(base.get(ids[i]), base.get(ids[j])) : 0;
+          if (!before) return true;
+        }
+      }
+      return false;
+    }
+
+    /**
+     * Render one batch of variants into small preview canvases, dropping the ones
+     * that cover type. One WebGL context renders them in turn, so a batch never
+     * exhausts the browser's context budget.
+     * @param {Record<string, any>} base - the design as it stands, for overlap reference.
+     * @param {Record<string, any>[]} variants - the candidate specifications.
      * @param {number} width - the preview width.
      * @param {number} height - the preview height.
-     * @returns {Promise<HTMLCanvasElement[]>} one canvas per variant.
+     * @param {number} keep - how many thumbnails to return at most.
+     * @param {Set<string>} moved - ids the candidates reposition.
+     * @returns {Promise<{ thumbs: Array<{ canvas: HTMLCanvasElement, spec: Record<string, any> }>, rejected: number }>}
+     *   the survivors and how many candidates were dropped for covering type.
      */
-    async function renderVariants(variants, width, height) {
+    async function renderVariants(base, variants, width, height, keep, moved) {
       const preset = parseSize(variants[0]?.size);
       await Promise.all([
         ...variants.map((variant) => preloadSpecImages(variant)),
@@ -1257,10 +1317,22 @@ void main(){
       ]);
       const renderer = createRenderer();
       const outputs = [];
+      let rejected = 0;
       try {
+        renderer.setSize(width, height, preset.width, preset.height);
+        renderer.applySpec(base);
+        const baseBoxes = new Map(renderer.layout().map((entry) => [entry.id, entry]));
         for (const variant of variants) {
+          if (outputs.length >= keep) break;
           renderer.setSize(width, height, preset.width, preset.height);
           renderer.applySpec(variant);
+          // The text layer is laid out synchronously by applySpec, so the boxes
+          // are already there; measuring costs nothing and rejects the bad layouts
+          // before the user has to spot them.
+          if (coversType(baseBoxes, new Map(renderer.layout().map((entry) => [entry.id, entry])), moved)) {
+            rejected += 1;
+            continue;
+          }
           // Give WebGL one animation frame to paint, otherwise the canvas
           // copy below comes back black.
           await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -1271,12 +1343,12 @@ void main(){
           context.drawImage(renderer.background, 0, 0, width, height);
           context.drawImage(renderer.bgOverlay, 0, 0, width, height);
           context.drawImage(renderer.text, 0, 0, width, height);
-          outputs.push(output);
+          outputs.push({ canvas: output, spec: variant });
         }
       } finally {
         renderer.dispose();
       }
-      return outputs;
+      return { thumbs: outputs, rejected };
     }
 
     /**
@@ -3135,12 +3207,17 @@ void main(){
       };
 
       const makeVariants = async () => {
-        const list = buildVariants(store.spec, 6);
-        const preset = parseSize(store.spec.size);
+        const base = store.spec;
+        const list = buildVariants(base, 6);
+        const preset = parseSize(base.size);
         const width = 170;
         const height = Math.round((width * preset.height) / preset.width);
-        const canvases = await renderVariants(list, width, height);
-        setVariants(canvases.map((canvas, index) => ({ canvas, spec: list[index] })));
+        const moved = new Set((base.layers ?? [])
+          .filter((layer) => layer.id === 'title' && (!layer.kind || layer.kind === 'text'))
+          .map((layer) => layer.id));
+        const built = await renderVariants(base, list, width, height, 6, moved);
+        if (built.rejected > 0) setStatus(store.translate('variantsTrimmed').replace('{n}', String(built.rejected)));
+        setVariants(built.thumbs);
         setTab('variants');
       };
 

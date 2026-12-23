@@ -600,6 +600,7 @@ void main(){
         variants: 'Variants',
         variantsTab: 'Variants',
         variantsTrimmed: '{n} layouts dropped for covering type',
+        variantsPaletteHidden: 'The backdrop image nearly covers the shader, which is what the palettes drive — a palette change barely shows on this poster',
         library: 'Library',
         shScale: 'scale',
         shSpeed: 'speed',
@@ -724,6 +725,7 @@ void main(){
         variants: '批量变体',
         variantsTab: '变体',
         variantsTrimmed: '已去掉 {n} 个会压住文字的版式',
+        variantsPaletteHidden: '背景图几乎盖住了着色器，而配色只作用于着色器——这张海报上配色变化基本看不出来',
         library: '图库',
         shScale: '缩放',
         shSpeed: '流速',
@@ -4160,9 +4162,13 @@ void main(){
         ]),
       ]);
 
-      const variantsView = variants.length === 0
-        ? h('div', { key: 'pane-variants-empty', style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary, #9a9aa6)' } }, store.translate('variants'))
-        : h('div', { key: 'pane-variants', style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 } }, variants.map((variant, index) => h('button', {
+      // The five colour slots only drive the shader behind the backdrop image, so
+      // an almost opaque image swallows half of what a variant changes. Say so
+      // rather than let the user conclude the feature is broken.
+      const paletteHidden = Boolean(spec.background && spec.background.image) && Number(spec.background.opacity ?? 1) >= 0.9;
+      const variantsGrid = variants.length === 0
+        ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary, #9a9aa6)' } }, store.translate('variants'))
+        : h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 } }, variants.map((variant, index) => h('button', {
           key: `variant-${index}`,
           type: 'button',
           title: store.translate('applyVariant'),
@@ -4178,6 +4184,12 @@ void main(){
           },
           style: { width: '100%', display: 'block' },
         }))));
+      const variantsView = h('div', {
+        key: 'pane-variants',
+        style: { display: 'flex', flexDirection: 'column', gap: 8 },
+      }, paletteHidden ? h('div', {
+        style: { fontSize: 12, lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary, #9a9aa6)' },
+      }, store.translate('variantsPaletteHidden')) : null, variantsGrid);
 
       const clearLibrary = async () => {
         try {

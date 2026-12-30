@@ -6,6 +6,26 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 English | [中文](#中文)
 
+## [1.3.11] - 2026-12-30
+
+### Changed
+
+- **`engines.dsh` widened to `>=0.2.3-alpha.4 <0.6.0-0`.** The previous bound
+  `<0.4.0-0` rejects DSH 0.4.x outright: version matching includes prereleases, and
+  `0.4.0-rc.2` sorts *above* `0.4.0-0` — so 1.3.10 refused to load there with
+  `incompatible-version`. Verified on 0.4.0-rc.2: the plugin row reports
+  `fiberPhase=active`, no bundle was skipped, `poster_design` works end to end
+  (schema → handler → the persisted design read back), and `~/.dsh/poster-studio/`
+  reads and writes as before. **The 0.5 line is admitted but unverified.** The upper
+  bound keeps its `-0` sentinel deliberately: a plain `<0.6.0` would let every 0.6
+  prerelease through, since `0.6.0-rc.1` sorts below `0.6.0`.
+- **The plugin summary and the README version table now match reality.** Both still
+  claimed "DSH 0.4.x is not adapted, verified on 0.3.0-rc.3", and the summary
+  described capabilities several versions behind (PNG only, no batch variants, no
+  per-size tuning). The table also gained an explicit row saying 1.3.6–1.3.10 are
+  refused on 0.4.x, so anyone staying there gets a documented reason instead of a
+  silent load failure.
+
 ## [1.3.10] - 2026-12-23
 
 ### Fixed
@@ -262,6 +282,22 @@ English | [中文](#中文)
 ---
 
 # 中文
+
+## [1.3.11] - 2026-12-30
+
+### 变更
+
+- **`engines.dsh` 放宽到 `>=0.2.3-alpha.4 <0.6.0-0`。** 原来的 `<0.4.0-0` 会把
+  DSH 0.4.x 直接拒掉：兼容校验按含预发布的方式比较，而 `0.4.0-rc.2` 排在 `0.4.0-0`
+  **之后**，所以 1.3.10 在 0.4 上会以 `incompatible-version` 拒载。已在 0.4.0-rc.2
+  实测：插件行 `fiberPhase=active`、没有 bundle 被跳过、`poster_design` 端到端可用
+  （schema 校验 → 处理 → 回读持久 spec）、`~/.dsh/poster-studio/` 读写正常。
+  **0.5 线是放行但未验证。** 上界坚持写 `-0` 哨兵：只写 `<0.6.0` 会把整条 0.6
+  预发布线放进来（`0.6.0-rc.1` 排在 `0.6.0` 之下）。
+- **概述与 README 的版本适配表改成实话。** 两处还写着"DSH 0.4.x 尚未适配、实测
+  0.3.0-rc.3"，而概述描述的仍是几个版本之前的能力（只有 PNG、没有批量变体、没有按
+  尺寸独立微调）。表里另外补了一行，明说 1.3.6–1.3.10 在 0.4.x 上会被拒——留在旧版本
+  的人至少能看懂为什么加载不出来，而不是拿到一个没有解释的失败。
 
 ## [1.3.10] - 2026-12-23
 

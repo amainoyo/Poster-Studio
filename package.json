@@ -1,6 +1,6 @@
 {
   "name": "@oyang/dsh-poster-studio",
-  "version": "1.3.10",
+  "version": "1.3.11",
   "author": "Oyang",
   "description": "自然语言驱动的浮动海报工作台：任意会话里说句话即可改标题、换背景、调色、增删图层、导出 PNG/JPG/WebP；面板内可可视化编辑——着色器与背景图、29 款中英文字体、四类图层、配色库、按尺寸独立微调、批量变体试稿、版本快照一键回滚。作者：Oyang",
   "license": "MIT",

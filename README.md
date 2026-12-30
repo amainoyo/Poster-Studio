@@ -1,6 +1,6 @@
 # Poster Studio（海报创作）
 
-**作者 Author**: Oyang · **License**: MIT · **Requires DSH ≥ 0.2.3-alpha.4**（实测 0.3.0-rc.3）
+**作者 Author**: Oyang · **License**: MIT · **Requires DSH ≥ 0.2.3-alpha.4**（实测 0.4.0-rc.2）
 
 [简体中文](#简体中文) · [English](#english)
 
@@ -22,7 +22,8 @@
 
 | 本插件版本 | DSH 要求（`engines.dsh`） | 说明 |
 |---|---|---|
-| **1.3.6+** | `>=0.2.3-alpha.4 <0.4.0-0` | 客户端从宿主共享浏览器模块表取用 React 19；宿主侧对 `connection.requestRejection` 做能力探测 |
+| **1.3.11+** | `>=0.2.3-alpha.4 <0.6.0-0` | 放宽上界；已在 DSH 0.4.0-rc.2 实测（插件行 active、三个工具端到端、持久数据读写正常） |
+| 1.3.6 – 1.3.10 | `>=0.2.3-alpha.4 <0.4.0-0` | 客户端从宿主共享浏览器模块表取用 React 19；宿主侧对 `connection.requestRejection` 做能力探测。**在 DSH 0.4.x 上会被拒**（`0.4.0-rc.2` 排在 `0.4.0-0` 之后） |
 | 1.3.4 – 1.3.5 | `>=0.2.3-alpha.4 <0.4.0-0` | React 19 迁移、面板根自愈、重置语义统一、旧版 Host 兼容、图层字段缺失不再整调用失败 |
 | ≤ 1.3.3 | `>=0.2.0` | 客户端自带 React 18 UMD 渲染对，任意宿主版本均可用 |
 
@@ -33,10 +34,13 @@
   模块表时面板无法加载，请改用 1.3.3 或更早版本。
 - **1.3.4 起，宿主侧路由对 `connection.requestRejection` 做能力探测**：该 API 只
   存在于较新的 Harness 版本，旧版 Host 上路由自行应答——面板按钮与预览轮询均正常。
-- **上界 0.4.0**：DSH 0.4.x 尚未适配。`engines.dsh` 一旦声明就由它单独裁决，宿主
-  版本不在范围内时插件拒绝加载并报 `incompatible-version`；届时只需放宽本行范围。
-- 已在 **DSH 0.3.0-rc.3** 上实测：面板加载、标题栏尺寸/全屏/关闭可用、
-  `poster_design` / `poster_preview` / `poster_export` 三个工具正常。
+- **上界 0.6.0（1.3.11 起）**：`engines.dsh` 一旦声明就由它单独裁决，宿主版本不在范围内
+  时插件拒绝加载并报 `incompatible-version`。写成 `<0.6.0-0` 而不是 `<0.6.0` 是必要的：
+  兼容校验按含预发布的方式比较，而 `0.6.0-rc.1` 排在 `0.6.0` **之下**，只写 `<0.6.0`
+  会把整条 0.6 预发布线全放进来。0.5 线是**放行但未验证**。
+- 已在 **DSH 0.4.0-rc.2** 上实测：插件行 `fiberPhase=active`、`poster_design` /
+  `poster_preview` / `poster_export` 端到端可用、`~/.dsh/poster-studio/` 持久数据读写
+  正常（0.3.0-rc.x 上验证过同一路径）。
 
 ---
 
@@ -134,7 +138,8 @@ A poster-design plugin for [DeepSeek Harness](https://deepseek.com) desktop: a f
 
 | Plugin version | DSH requirement (`engines.dsh`) | Notes |
 |---|---|---|
-| **1.3.6+** | `>=0.2.3-alpha.4 <0.4.0-0` | The client takes React 19 from the Host's shared browser module table; the Host side capability-detects `connection.requestRejection` |
+| **1.3.11+** | `>=0.2.3-alpha.4 <0.6.0-0` | Bound widened; verified on DSH 0.4.0-rc.2 (plugin row active, all three tools end to end, persistence reads and writes) |
+| 1.3.6 – 1.3.10 | `>=0.2.3-alpha.4 <0.4.0-0` | The client takes React 19 from the Host's shared browser module table; the Host side capability-detects `connection.requestRejection`. **Refused on DSH 0.4.x** — `0.4.0-rc.2` sorts above `0.4.0-0` |
 | 1.3.4 – 1.3.5 | `>=0.2.3-alpha.4 <0.4.0-0` | React 19 migration, panel-root self-heal, unified reset semantics, older-Host support, and no more whole-call failure on a sparse layer |
 | ≤ 1.3.3 | `>=0.2.0` | The client bundles its own React 18 UMD pair and works on any Host version |
 
@@ -147,11 +152,14 @@ A poster-design plugin for [DeepSeek Harness](https://deepseek.com) desktop: a f
 - **Since 1.3.4 the Host routes capability-detect `connection.requestRejection`.**
   That API exists only on newer Harness releases; on an older Host the route
   answers on its own, and the panel's buttons and preview poll both work.
-- **Upper bound 0.4.0**: DSH 0.4.x is not adapted yet. Once `engines.dsh` is
-  declared it alone decides, so an out-of-range Host refuses to load the
-  plugin with `incompatible-version`; widening this one range is all it takes.
-- Verified on **DSH 0.3.0-rc.3**: the panel loads, its size / fullscreen / close
-  controls respond, and `poster_design`, `poster_preview` and `poster_export` all work.
+- **Upper bound 0.6.0 (since 1.3.11)**: once `engines.dsh` is declared it alone
+  decides, so an out-of-range Host refuses the plugin with `incompatible-version`.
+  The bound is written `<0.6.0-0`, never `<0.6.0`: matching includes prereleases and
+  `0.6.0-rc.1` sorts *below* `0.6.0`, so a plain `<0.6.0` would admit the whole 0.6
+  prerelease line. The 0.5 line is allowed but unverified.
+- Verified on **DSH 0.4.0-rc.2**: the plugin row reports `fiberPhase=active`, all three
+  tools work end to end, and `~/.dsh/poster-studio/` persistence reads and writes
+  normally (the same path was verified on 0.3.0-rc.x).
 
 ### Highlights
 
